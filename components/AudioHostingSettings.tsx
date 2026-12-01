@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PodcastHostingForm, type HostingValues } from "@/components/PodcastHostingForm";
 import { MigrationAssistant } from "@/components/MigrationAssistant";
+import { PlatformsTutorial } from "@/components/PlatformsTutorial";
 import { PLATFORMS, PLATFORM_GUIDES } from "@/lib/rssConstants";
 
 type Status = "none" | "pending" | "live";
@@ -100,12 +101,12 @@ export function AudioHostingSettings(props: {
         <p className="mb-3 text-sm text-text-muted">Pour que ton podcast soit écouté sur Apple Podcasts, Spotify et Deezer, il lui faut un hébergeur audio.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <button type="button" onClick={() => chooseMode("MIGRATE")} className={`${card} text-left hover:bg-[#FAFAF8] transition`}>
-            <p className="font-semibold text-ink">Migrer mon podcast sur naocast</p>
-            <p className="mt-1 text-sm text-text-muted">Tu as déjà un hébergeur. On reprend tes épisodes et tes abonnés suivent.</p>
+            <p className="font-semibold text-ink">J&apos;ai déjà un hébergeur</p>
+            <p className="mt-1 text-sm text-text-muted">Par exemple Ausha ou Acast. On reprend tes épisodes et tes abonnés suivent.</p>
           </button>
           <button type="button" onClick={() => chooseMode("NAOCAST")} className={`${card} text-left hover:bg-[#FAFAF8] transition`}>
-            <p className="font-semibold text-ink">Je n&apos;ai pas encore d&apos;hébergeur</p>
-            <p className="mt-1 text-sm text-text-muted">Utiliser naocast pour héberger et diffuser ton podcast.</p>
+            <p className="font-semibold text-ink">Je n&apos;ai pas d&apos;hébergeur</p>
+            <p className="mt-1 text-sm text-text-muted">Je lance mon podcast, ou je diffuse à la main sur chaque plateforme : naocast devient ton hébergeur.</p>
           </button>
         </div>
         {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
@@ -166,6 +167,7 @@ export function AudioHostingSettings(props: {
                 ? "Tes plateformes suivent la redirection depuis ton ancien flux : tu n'as rien à soumettre. Note ici leur état pour t'y retrouver."
                 : "À faire une seule fois : colle le flux ci-dessus dans chaque outil."}
             </p>
+            <PlatformsTutorial hostingMode={mode} migrationDone={props.migrationStatus === "DONE"} onCheck={runCheck} onCopy={copyFeed} checking={checking} copied={copied} />
             <div className="mt-3 rounded-lg bg-[#FAFAF8] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-ink">Avant de soumettre : vérifie ton flux</p>
