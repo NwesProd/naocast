@@ -87,6 +87,8 @@ export function MontageClient({
   const validated = status === "EXPORTED";
   const processing = status === "QUEUED" || status === "PROCESSING";
   const hasFinal = !!video;
+  // Montage validé dont la vidéo a été supprimée (page « Gérer mon stockage ») : il ne reste que l'audio.
+  const archived = validated && !video && !!audio;
   const serverChoice: Choice | null = editorChoice === "NEED_EDITOR" || editorChoice === "HAS_EDITOR_SEND" || editorChoice === "CLAUDE" ? editorChoice : null;
   // Aucun choix présélectionné à l'ouverture de la page (sauf demande déjà envoyée). Un choix s'affiche tout de
   // suite, avant la réponse du serveur : pas d'ancien choix qui réapparaît le temps du rechargement.
@@ -385,9 +387,10 @@ export function MontageClient({
       )}
 
       {/* 4. Visionnage, validation, téléchargement */}
-      {hasFinal && !processing && (
+      {(hasFinal || archived) && !processing && (
         <section className="space-y-4 rounded-xl border border-border bg-white p-5">
-          <h2 className="text-sm font-semibold text-ink">{validated ? "Épisode validé" : "À relire avant validation"}</h2>
+          <h2 className="text-sm font-semibold text-ink">{archived ? "Vidéo finale validée" : validated ? "Épisode validé" : "À relire avant validation"}</h2>
+          {archived && <p className="text-sm text-text-muted">Archivée : la vidéo a été supprimée pour libérer de l&apos;espace, seul l&apos;audio est conservé sur naocast.</p>}
           {video && <video src={video.url} controls className="w-full max-h-[480px] rounded-md border border-border bg-black" />}
 
           {validated ? (

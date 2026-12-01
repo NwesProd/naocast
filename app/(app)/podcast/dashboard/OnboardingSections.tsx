@@ -2,8 +2,7 @@ import Link from "next/link";
 import { NewEpisodeButton } from "@/app/(app)/dashboard/NewEpisodeButton";
 
 // Sections "mode d'emploi" du dashboard du podcast : bandeau du forfait, invitation à
-// donner son avis, checklist de démarrage (la prochaine étape mise en avant) et
-// "Comment naocast travaille pour toi".
+// donner son avis et checklist de démarrage (la prochaine étape mise en avant).
 
 export interface ChecklistStep {
   key: string;
@@ -13,10 +12,11 @@ export interface ChecklistStep {
   cta: { label: string; href: string } | { label: string; createEpisode: true };
 }
 
+// Niveau selon la part d'étapes cochées (le nombre d'étapes dépend des modules du forfait).
 const LEVELS: { min: number; label: string }[] = [
-  { min: 6, label: "Podcasteur pro" },
-  { min: 5, label: "Confirmé" },
-  { min: 3, label: "En route" },
+  { min: 1, label: "Podcasteur pro" },
+  { min: 0.7, label: "Confirmé" },
+  { min: 0.4, label: "En route" },
   { min: 0, label: "Débutant" },
 ];
 
@@ -49,7 +49,7 @@ export function PlanStrip({ planLabel, usageText, upgradeable }: { planLabel: st
 
 export function Checklist({ steps }: { steps: ChecklistStep[] }) {
   const doneCount = steps.filter((s) => s.done).length;
-  const level = LEVELS.find((l) => doneCount >= l.min)!.label;
+  const level = LEVELS.find((l) => doneCount / Math.max(steps.length, 1) >= l.min)!.label;
   const currentKey = steps.find((s) => !s.done)?.key;
 
   return (
@@ -98,33 +98,6 @@ export function Checklist({ steps }: { steps: ChecklistStep[] }) {
           );
         })}
       </ul>
-    </section>
-  );
-}
-
-const HOW_IT_WORKS = [
-  { n: 1, bg: "bg-mint", ink: "text-mint-ink", muted: "text-mint-muted", title: "Tu déposes", text: "Importe tes rushs : ils sont stockés au même endroit que ton jingle, tes génériques et ton logo." },
-  { n: 2, bg: "bg-sky", ink: "text-sky-ink", muted: "text-sky-muted", title: "Tu fais monter", text: "Un monteur naocast, ton propre monteur, ou Claude à partir de tes fichiers : tu choisis la voie." },
-  { n: 3, bg: "bg-butter", ink: "text-butter-ink", muted: "text-butter-ink/70", title: "Tu valides", text: "Tu visionnes l'épisode monté, puis tu le valides en un clic." },
-  { n: 4, bg: "bg-peach", ink: "text-peach-ink", muted: "text-peach-muted", title: "Tu diffuses", text: "Vidéo et audio finaux à télécharger, prêts à publier." },
-];
-
-export function HowItWorks() {
-  return (
-    <section className="space-y-3">
-      <div>
-        <h2 className="font-semibold text-ink text-lg">Comment naocast travaille pour toi</h2>
-        <p className="text-sm text-text-muted">Moins de montage, plus de temps pour ce qui compte : enregistrer et raconter.</p>
-      </div>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {HOW_IT_WORKS.map((s) => (
-          <div key={s.n} className={`rounded-xl ${s.bg} p-5`}>
-            <span className={`flex h-7 w-7 items-center justify-center rounded-full bg-white text-sm font-bold ${s.ink}`}>{s.n}</span>
-            <p className={`mt-3 font-semibold ${s.ink}`}>{s.title}</p>
-            <p className={`mt-1 text-sm ${s.muted}`}>{s.text}</p>
-          </div>
-        ))}
-      </div>
     </section>
   );
 }

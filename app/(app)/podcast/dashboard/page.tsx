@@ -11,7 +11,7 @@ import { isMontageDone } from "@/lib/moduleProgress";
 import { todayInParis } from "@/lib/moduleProgress";
 import { HoverTip } from "@/components/HoverTip";
 import { viewsAtDaysAfter, viewsGainedSince } from "@/lib/diffusionStats";
-import { Checklist, HowItWorks, PlanStrip, type ChecklistStep } from "./OnboardingSections";
+import { Checklist, PlanStrip, type ChecklistStep } from "./OnboardingSections";
 import { FeedbackBanner } from "./FeedbackBanner";
 
 // Tableau de bord du podcast (rythme de publication, dernier épisode,
@@ -233,6 +233,13 @@ export default async function PodcastDashboardPage() {
   // Épisode sur lequel pointent les boutons : le plus récent encore en cours, sinon le plus récent.
   const focusEpisode = episodes.find((ep) => ep.status !== "EXPORTED" && !ep.montageValidatedExternally) ?? episodes[0] ?? null;
   const focusHref = focusEpisode ? episodeHref(focusEpisode) : "/dashboard";
+  // Étapes proposées selon les modules du forfait : un ancien compte gratuit n'a ni Script, ni Diffusion, ni connecteur Claude.
+  const hasScript = hasModuleAccess(access.plan, "script", access.extraModules);
+  const hasDiffusion = hasModuleAccess(access.plan, "diffusion", access.extraModules);
+  const hasClaude = hasModuleAccess(access.plan, "mcp", access.extraModules);
+  const claudeConnected = hasClaude ? (await prisma.apiToken.count({ where: { userId: session.user.id, revokedAt: null } })) > 0 : false;
+  const episodeLink = (module: string) => (focusEpisode ? `/episodes/${focusEpisode.id}/${module}` : "/dashboard");
+
   const steps: ChecklistStep[] = [
     {
       key: "customize",
@@ -244,38 +251,57 @@ export default async function PodcastDashboardPage() {
     {
       key: "episode",
       title: "Crée ton premier épisode",
-      description: "Un titre, une date de sortie : en deux minutes l'épisode est prêt à accueillir tes rushs.",
+      description: "Un titre, une date de sortie : en deux minutes l'épisode est prêt à avancer.",
       done: episodes.length > 0,
       cta: { label: "Créer mon épisode", createEpisode: true },
     },
-    {
-      key: "import",
-      title: "Importe ton enregistrement",
-      description: "Dépose tes rushs dans le module Montage, ils servent à ton monteur ou à Claude.",
-      done: episodes.some((ep) => ep._count.rushes > 0 || ep._count.transcriptSegments > 0 || ep.status !== "DRAFT" || ep.montageValidatedExternally),
-      cta: { label: "Importer", href: focusHref },
-    },
+    ...(hasScript
+      ? [
+          {
+            key: "script",
+            title: "Prépare ton enregistrement",
+            description: "Écris ton script, ta trame de questions ou de simples notes, puis valide-le.",
+            done: episodes.some((ep) => ep.scriptValidated),
+            cta: { label: "Écrire mon script", href: episodeLink("script") },
+          } satisfies ChecklistStep,
+        ]
+      : []),
     {
       key: "montage",
-      title: "Lance ton montage",
-      description: "Envoie-le à un monteur (naocast ou le tien) ou monte-le avec Claude.",
-      done: episodes.some((ep) => ep.status !== "DRAFT" || ep.montageValidatedExternally),
-      cta: { label: "Monter", href: focusHref },
-    },
-    {
-      key: "validate",
-      title: "Valide ton premier montage",
-      description: "Visionne l'épisode monté, valide-le, puis télécharge la vidéo et l'audio.",
+      title: "Fais monter et valide ton épisode",
+      description: "Toi, ton monteur, celui de naocast ou Claude : dépose la vidéo finale, relis-la et valide-la.",
       done: episodes.some((ep) => isMontageDone(ep)),
-      cta: { label: "Relire", href: focusHref },
+      cta: { label: "Aller au montage", href: episodeLink("montage") },
     },
     {
-      key: "schedule",
-      title: "Programme ta sortie",
-      description: "Renseigne une date : ton dashboard te dit combien de jours il te reste.",
-      done: episodes.some((ep) => ep.releaseDate),
-      cta: { label: "Choisir une date", href: focusEpisode ? `/episodes/${focusEpisode.id}/new` : "/dashboard" },
+      key: "hosting",
+      title: "Branche ton podcast aux plateformes",
+      description: "naocast héberge ton audio pour Spotify, Apple Podcasts et Deezer. Le tuto t'explique quoi faire selon ta situation.",
+      done: !!podcast.hostingMode,
+      cta: { label: "Voir le tuto", href: "/podcast" },
     },
+    ...(hasDiffusion
+      ? [
+          {
+            key: "publish",
+            title: "Publie ton premier épisode",
+            description: "Dans le module Diffusion de l'épisode : publie-le maintenant ou programme-le.",
+            done: episodes.some((ep) => ep.audioPublishedAt),
+            cta: { label: "Diffuser", href: episodeLink("diffusion") },
+          } satisfies ChecklistStep,
+        ]
+      : []),
+    ...(hasClaude
+      ? [
+          {
+            key: "claude",
+            title: "Branche Claude",
+            description: "Il connaît ton podcast et t'aide à préparer, rédiger et proposer, à chaque étape.",
+            done: claudeConnected,
+            cta: { label: "Connecter Claude", href: "/account" },
+          } satisfies ChecklistStep,
+        ]
+      : []),
   ];
   const nextStep = steps.find((st) => !st.done);
 
@@ -308,12 +334,9 @@ export default async function PodcastDashboardPage() {
         upgradeable={usage.plan === "FREE" || usage.plan === "BASIC"}
       />
       <FeedbackBanner />
-      {/* Une fois les six étapes cochées ("Podcasteur pro"), la checklist et le mode d'emploi disparaissent. */}
+      {/* Une fois toutes les étapes cochées ("Podcasteur pro"), la checklist disparaît. */}
       {!allStepsDone && (
-        <>
-          <Checklist steps={steps} />
-          <HowItWorks />
-        </>
+        <Checklist steps={steps} />
       )}
 
       <div className="grid grid-cols-3 gap-4 items-stretch">
