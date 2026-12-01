@@ -51,6 +51,9 @@ model User {
   // pour distinguer un abonnement suspendu (impayé) d'un downgrade explicite.
   subscriptionStatus   String?
   currentPeriodEnd     DateTime?
+  // Compte créé à l'inscription dont la carte n'est pas encore enregistrée : naocast reste fermé (page Abonnement
+  // seulement) jusqu'à la confirmation de Stripe. Faux pour tous les comptes existants.
+  paymentPending       Boolean   @default(false)
 
   // Désinscription des mails d'information (news, nouveautés) : les mails
   // transactionnels (bienvenue, mot de passe, magic link) partent toujours.

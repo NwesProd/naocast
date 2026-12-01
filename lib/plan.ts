@@ -32,14 +32,14 @@ export const PLAN_LABELS: Record<Plan, string> = {
 
 export const PLAN_MODULES: Record<Plan, ModuleKey[]> = {
   FREE: BASE_MODULES,
-  BASIC: BASE_MODULES,
+  BASIC: ALL_MODULES,
   INFINITY: ALL_MODULES,
   LIFETIME: ALL_MODULES,
 };
 
 export const PLAN_EPISODE_LIMIT: Record<Plan, EpisodeLimit> = {
   FREE: { type: "total", count: 1 },
-  BASIC: { type: "monthly", count: 10 },
+  BASIC: { type: "unlimited" },
   INFINITY: { type: "unlimited" },
   LIFETIME: { type: "unlimited" },
 };
@@ -60,12 +60,15 @@ export const PLAN_MULTI_PODCAST: Record<Plan, boolean> = {
 // lifetime (épisodes illimités).
 export const PLAN_LOCKS_VALIDATED_EPISODE_DELETION: Record<Plan, boolean> = {
   FREE: true,
-  BASIC: true,
+  BASIC: false,
   INFINITY: false,
   LIFETIME: false,
 };
 
 export const LIFETIME_SEATS_LIMIT = 50;
+
+// Stockage inclus par forfait, en Go (affiché sur la page tarifs ; pas encore bloquant).
+export const PLAN_STORAGE_GB: Record<Plan, number> = { FREE: 2, BASIC: 10, INFINITY: 50, LIFETIME: 50 };
 
 // Modules réellement construits, avec leur libellé : ce sont les seuls qu'on
 // peut activer à la main pour un utilisateur (les autres de ModuleKey n'existent

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = await prisma.user.create({ data: { email, passwordHash, profileType } });
+  const user = await prisma.user.create({ data: { email, passwordHash, profileType, paymentPending: true } });
 
   // Mail de bienvenue : jamais bloquant, un souci d'envoi ne doit pas faire
   // échouer une inscription par ailleurs réussie.

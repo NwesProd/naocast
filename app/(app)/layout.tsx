@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { auth, signOut } from "@/auth";
 import { prisma } from "@/lib/db";
 import { getSignedDownloadUrl } from "@/lib/storage";
@@ -14,8 +15,30 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? await prisma.podcast.findUnique({ where: { userId: session.user.id }, select: { id: true, title: true, coverKey: true } })
     : null;
   const user = session?.user
-    ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { plan: true, extraModules: true } })
+    ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { plan: true, extraModules: true, paymentPending: true } })
     : null;
+  // Compte neuf dont la carte n'est pas encore enregistrée : naocast reste fermé, seule la page Abonnement s'affiche.
+  if (user?.paymentPending) {
+    const pathname = (await headers()).get("x-pathname") ?? "";
+    if (pathname && !pathname.startsWith("/billing")) redirect("/billing");
+    return (
+      <div className="min-h-screen bg-background">
+        <header className="mx-auto flex max-w-4xl items-center justify-between px-6 py-5">
+          <span className="font-display text-2xl font-bold text-ink">naocast.</span>
+          <form
+            action={async () => {
+              "use server";
+              await signOut({ redirect: false });
+              redirect("/login");
+            }}
+          >
+            <button className="text-sm font-semibold text-text-muted hover:text-ink">Déconnexion</button>
+          </form>
+        </header>
+        <div className="mx-auto w-full max-w-4xl">{children}</div>
+      </div>
+    );
+  }
   const checklist = podcast
     ? await prisma.checklistItem.findMany({ where: { podcastId: podcast.id }, orderBy: { createdAt: "asc" }, select: { id: true, text: true, done: true } })
     : null;

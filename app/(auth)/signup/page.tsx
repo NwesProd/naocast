@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { goExternal } from "@/lib/goExternal";
+import { BASIC_FEATURES, INFINITY_FEATURES, PRICES, TRIAL_DAYS, planKeyFor, type Billing, type OfferKey } from "@/lib/offers";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { Button } from "@/components/Button";
@@ -17,7 +19,18 @@ const PROFILE_TYPES = [
 
 // Étape 1 du parcours utilisateur : inscription.
 export default function SignupPage() {
+  return (
+    <Suspense>
+      <SignupForm />
+    </Suspense>
+  );
+}
+
+function SignupForm() {
   const router = useRouter();
+  const params = useSearchParams();
+  const [offer, setOffer] = useState<OfferKey>(params.get("plan") === "infinity" ? "infinity" : "basic");
+  const [billing, setBilling] = useState<Billing>(params.get("billing") === "year" ? "year" : "month");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [profileType, setProfileType] = useState<(typeof PROFILE_TYPES)[number]["value"]>("PODCASTEUR");
@@ -43,16 +56,70 @@ export default function SignupPage() {
     }
 
     await signIn("credentials", { email, password, redirect: false });
+
+    // Le compte est créé : on enchaîne sur le paiement du forfait choisi (carte demandée dès maintenant,
+    // débitée seulement après l'essai pour basic).
+    const checkout = await fetch("/api/stripe/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planKey: planKeyFor(offer, billing), from: "signup" }),
+    });
+    const data = await checkout.json().catch(() => ({}));
+    if (checkout.ok && data.url) {
+      goExternal(data.url);
+      return;
+    }
+    // Paiement indisponible : le compte existe, on le dirige vers la facturation pour choisir plus tard.
     setLoading(false);
-    router.push("/podcast");
+    router.push("/billing");
     router.refresh();
   }
 
   return (
     <main className="flex-1 flex items-center justify-center p-6">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4">
+      <form onSubmit={handleSubmit} className="w-full max-w-lg space-y-4">
         <h1 className="text-2xl font-bold">naocast.</h1>
         {error && <p className="text-sm text-[#8A2E1F]">{error}</p>}
+
+        <div>
+          <p className="mb-2 text-sm font-medium text-ink">Ton forfait</p>
+          <div className="mb-3 inline-flex rounded-pill border border-border p-1 text-sm font-semibold">
+            {(["month", "year"] as const).map((b) => (
+              <button
+                key={b}
+                type="button"
+                onClick={() => setBilling(b)}
+                className={`rounded-pill px-4 py-1.5 ${billing === b ? "bg-ink text-white" : "text-text-muted"}`}
+              >
+                {b === "month" ? "Mensuel" : "Annuel · 2 mois offerts"}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setOffer("basic")}
+              className={`rounded-xl p-4 text-left bg-mint text-mint-ink ${offer === "basic" ? "ring-2 ring-primary-button" : "ring-1 ring-transparent"}`}
+            >
+              <span className="block font-display text-lg font-bold">naocast basic</span>
+              <span className="block font-display text-2xl font-bold">{billing === "year" ? PRICES.basicYear.amount : PRICES.basicMonth.amount}</span>
+              <span className="block text-xs text-mint-muted">{billing === "year" ? PRICES.basicYear.suffix : PRICES.basicMonth.suffix}</span>
+              <span className="mt-2 block text-xs font-semibold">{TRIAL_DAYS} jours d&apos;essai gratuit, carte débitée après</span>
+              <span className="mt-1 block text-xs text-mint-muted">{BASIC_FEATURES.slice(0, 3).join(" · ")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setOffer("infinity")}
+              className={`rounded-xl p-4 text-left bg-butter text-butter-ink ${offer === "infinity" ? "ring-2 ring-primary-button" : "ring-1 ring-transparent"}`}
+            >
+              <span className="block font-display text-lg font-bold">naocast infinity</span>
+              <span className="block font-display text-2xl font-bold">{billing === "year" ? PRICES.infinityYear.amount : PRICES.infinityMonth.amount}</span>
+              <span className="block text-xs">{billing === "year" ? PRICES.infinityYear.suffix : PRICES.infinityMonth.suffix}</span>
+              <span className="mt-2 block text-xs font-semibold">{TRIAL_DAYS} jours d&apos;essai gratuit, carte débitée après</span>
+              <span className="mt-1 block text-xs">{INFINITY_FEATURES.slice(0, 3).join(" · ")} · Lives avec Amandine</span>
+            </button>
+          </div>
+        </div>
 
         <div>
           <label className="block text-sm font-medium mb-1 text-ink">Je suis</label>
@@ -87,7 +154,7 @@ export default function SignupPage() {
           className={inputClass}
         />
         <Button type="submit" disabled={loading} className="w-full">
-          {loading ? "Création..." : "Créer mon compte"}
+          {loading ? "Création..." : `Essayer ${TRIAL_DAYS} jours gratuitement`}
         </Button>
         <p className="text-sm text-text-muted">
           Déjà un compte ? <Link href="/login" className="underline text-primary-button">Connexion</Link>

@@ -66,6 +66,8 @@ export async function getEpisodeUsage(userId: string): Promise<EpisodeUsage> {
 // Appelé avant de créer un épisode (cf. POST /api/episodes) : lève si le
 // quota du forfait est déjà atteint.
 export async function assertCanCreateEpisode(userId: string): Promise<void> {
+  const pending = await prisma.user.findUnique({ where: { id: userId }, select: { paymentPending: true } });
+  if (pending?.paymentPending) throw new PlanLimitError("Choisis d'abord ton forfait pour commencer ton essai gratuit.");
   const usage = await getEpisodeUsage(userId);
   if (usage.limit !== null && usage.used >= usage.limit) {
     throw new PlanLimitError(
@@ -77,7 +79,8 @@ export async function assertCanCreateEpisode(userId: string): Promise<void> {
 // Appelé par les modules réservés (Script, Invités...) : lève si le forfait
 // de l'utilisateur ne les inclut pas.
 export async function assertModuleAccess(userId: string, module: ModuleKey): Promise<void> {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { plan: true, extraModules: true } });
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { plan: true, extraModules: true, paymentPending: true } });
+  if (user.paymentPending) throw new ModuleLockedError("Choisis d'abord ton forfait pour commencer ton essai gratuit.");
   if (!hasModuleAccess(user.plan, module, user.extraModules)) {
     throw new ModuleLockedError(`Ce module est réservé à naocast infinity et naocast lifetime.`);
   }

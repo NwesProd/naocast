@@ -3,6 +3,7 @@
 import { goExternal } from "@/lib/goExternal";
 import { useState } from "react";
 import type { EpisodeUsage } from "@/lib/entitlements";
+import { BASIC_FEATURES, INFINITY_FEATURES, LIVES_URL, PRICES, TRIAL_DAYS } from "@/lib/offers";
 
 interface PlanCard {
   key: "FREE" | "BASIC" | "INFINITY" | "LIFETIME";
@@ -11,36 +12,29 @@ interface PlanCard {
   priceLabel: string;
   monthlyCheckoutKey?: "BASIC_MONTH" | "INFINITY_MONTH";
   yearlyCheckoutKey?: "BASIC_YEAR" | "INFINITY_YEAR";
-  lifetimeCheckoutKey?: "LIFETIME";
+  moreUrl?: string;
   note?: string;
 }
 
 const PLAN_CARDS: PlanCard[] = [
   {
-    key: "FREE",
-    name: "naocast free",
-    modules: "Montage, Transcript",
-    priceLabel: "0€",
-    note: "Limité à 1 épisode au total.",
-  },
-  {
     key: "BASIC",
     name: "naocast basic",
-    modules: "Montage, Transcript",
-    priceLabel: "22,80€ TTC / mois",
+    modules: "Tous les modules",
+    priceLabel: `${PRICES.basicMonth.amount} ${PRICES.basicMonth.suffix}`,
     monthlyCheckoutKey: "BASIC_MONTH",
     yearlyCheckoutKey: "BASIC_YEAR",
-    note: "10 épisodes/mois · 1 podcast",
+    note: BASIC_FEATURES.join(" · ") + ` · Essai gratuit de ${TRIAL_DAYS} jours`,
   },
-  // naocast infinity masqué pour le moment (offre pas encore mise en avant),
-  // le forfait existe toujours côté quotas/Stripe, seule la carte est cachée.
   {
-    key: "LIFETIME",
-    name: "naocast lifetime",
+    key: "INFINITY",
+    name: "naocast infinity",
     modules: "Tous les modules",
-    priceLabel: "328€ TTC une fois",
-    lifetimeCheckoutKey: "LIFETIME",
-    note: "Épisodes illimités · multi-podcast",
+    priceLabel: `${PRICES.infinityMonth.amount} ${PRICES.infinityMonth.suffix}`,
+    monthlyCheckoutKey: "INFINITY_MONTH",
+    yearlyCheckoutKey: "INFINITY_YEAR",
+    note: INFINITY_FEATURES.join(" · ") + ` · Essai gratuit de ${TRIAL_DAYS} jours`,
+    moreUrl: LIVES_URL,
   },
 ];
 
@@ -49,13 +43,15 @@ export function BillingClient({
   hasStripeCustomer,
   subscriptionStatus,
   currentPeriodEnd,
-  lifetimeSeatsLeft,
+  paymentPending,
+  notice,
 }: {
   usage: EpisodeUsage;
   hasStripeCustomer: boolean;
   subscriptionStatus: string | null;
   currentPeriodEnd: string | null;
-  lifetimeSeatsLeft: number;
+  paymentPending: boolean;
+  notice: "cancel" | "pending" | "success" | null;
 }) {
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +63,7 @@ export function BillingClient({
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planKey }),
+        body: JSON.stringify({ planKey, from: paymentPending ? "signup" : "billing" }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Impossible de démarrer le paiement.");
@@ -94,6 +90,10 @@ export function BillingClient({
 
   return (
     <div className="space-y-6">
+      {notice === "cancel" && <p className="rounded-xl bg-butter p-4 text-sm text-butter-ink">Paiement annulé : ton compte n&apos;est pas encore actif. Choisis un forfait pour commencer ton essai gratuit.</p>}
+      {notice === "pending" && <p className="rounded-xl bg-butter p-4 text-sm text-butter-ink">Nous n&apos;avons pas pu confirmer ton paiement. Si tu as bien entré ta carte, patiente un instant puis recharge la page.</p>}
+      {notice === "success" && <p className="rounded-xl bg-mint p-4 text-sm text-mint-ink">Merci, ton forfait est actif.</p>}
+      {!paymentPending && (
       <div className="rounded-xl border border-border bg-white p-4 flex items-center justify-between flex-wrap gap-3">
         <div>
           <p className="text-sm text-text-muted">Forfait actuel</p>
@@ -120,10 +120,12 @@ export function BillingClient({
           </button>
         )}
       </div>
+      )}
 
       {error && <p className="text-sm text-[#8A2E1F]">{error}</p>}
+      {usage.plan === "LIFETIME" && <p className="text-sm text-ink">Tu as naocast lifetime : ton accès est à vie, rien à payer. Cette offre n'est plus en vente.</p>}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {PLAN_CARDS.map((card) => {
           const current = usage.plan === card.key;
           return (
@@ -138,12 +140,22 @@ export function BillingClient({
                 <p className="text-xs text-text-muted mt-1">{card.modules}</p>
               </div>
               <p className="text-lg font-bold text-ink">{card.priceLabel}</p>
-              {card.note && <p className="text-xs text-text-muted flex-1">{card.note}</p>}
+              {card.note && (
+                <p className="text-xs text-text-muted flex-1">
+                  {card.note}
+                  {card.moreUrl && (
+                    <>
+                      {" "}
+                      <a href={card.moreUrl} className="font-semibold underline underline-offset-2">
+                        En savoir plus sur les lives
+                      </a>
+                    </>
+                  )}
+                </p>
+              )}
 
               {current ? (
                 <span className="text-xs font-semibold text-primary-button">Forfait actuel</span>
-              ) : card.key === "FREE" ? (
-                <span className="text-xs text-text-muted">Forfait de départ, sans action requise.</span>
               ) : (
                 <div className="space-y-2">
                   {card.monthlyCheckoutKey && (
@@ -163,22 +175,6 @@ export function BillingClient({
                     >
                       {loadingKey === card.yearlyCheckoutKey ? "..." : "Annuel - 2 mois offerts"}
                     </button>
-                  )}
-                  {card.lifetimeCheckoutKey && (
-                    <>
-                      <button
-                        onClick={() => checkout(card.lifetimeCheckoutKey!)}
-                        disabled={!!loadingKey || lifetimeSeatsLeft <= 0}
-                        className="w-full text-sm font-semibold rounded-pill bg-primary-button text-white px-3 py-2 hover:opacity-90 transition disabled:opacity-50"
-                      >
-                        {lifetimeSeatsLeft <= 0
-                          ? "Offre complète"
-                          : loadingKey === card.lifetimeCheckoutKey
-                            ? "..."
-                            : "Acheter à vie"}
-                      </button>
-                      <p className="text-[11px] text-text-muted">{lifetimeSeatsLeft} place(s) restante(s)</p>
-                    </>
                   )}
                 </div>
               )}

@@ -10,7 +10,7 @@ const { auth } = NextAuth(authConfig);
 // Ça évite aussi la limite de taille de requête que Next.js applique aux
 // requêtes passant par le middleware (bloquait les uploads > 10 Mo, cf.
 // générique/pochette du podcast ou rushs vidéo).
-const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password", "/magic-login", "/unsubscribe"];
+const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/reset-password", "/magic-login", "/unsubscribe"];
 
 // Le back office (/admin) peut être affiché dans un cadre (iframe) du back
 // office nwes (app.nwes.fr) : sa CSP n'autorise que les sites de cette liste
@@ -77,9 +77,12 @@ export default auth((req) => {
     return NextResponse.redirect(loginUrl);
   }
 
-  return withFrameRules(NextResponse.next());
+  // Le layout de l'app lit ce chemin (x-pathname) pour garder fermés les comptes dont la carte n'est pas encore enregistrée.
+  const forwarded = new Headers(req.headers);
+  forwarded.set("x-pathname", pathname);
+  return withFrameRules(NextResponse.next({ request: { headers: forwarded } }));
 });
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|api|\\.well-known).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|amandine.jpg|api|\\.well-known).*)"],
 };
