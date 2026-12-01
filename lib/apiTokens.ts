@@ -43,7 +43,7 @@ export async function authenticateMcpRequest(req: Request): Promise<McpAuthResul
   if (row.expiresAt && row.expiresAt.getTime() < Date.now()) return { ok: false, status: 401, message: "Jeton expiré.", expired: true };
 
   if (!hasModuleAccess(row.user.plan, "mcp", row.user.extraModules)) {
-    return { ok: false, status: 403, message: "Le connecteur Claude est réservé à naocast infinity et naocast lifetime." };
+    return { ok: false, status: 403, message: "Le connecteur Claude est inclus dans naocast basic et naocast infinity." };
   }
 
   // Dernière utilisation : mise à jour au plus une fois par minute.

@@ -46,7 +46,7 @@ export function McpConnector({ hasAccess, mcpUrl }: { hasAccess: boolean; mcpUrl
       </div>
 
       {!hasAccess ? (
-        <p className="text-sm rounded-md bg-peach p-3 text-peach-ink">Le connecteur Claude est réservé à naocast infinity et naocast lifetime.</p>
+        <p className="text-sm rounded-md bg-peach p-3 text-peach-ink">Le connecteur Claude est inclus dans naocast basic et naocast infinity. Passez à l&apos;un des deux pour l&apos;utiliser.</p>
       ) : (
         <div className="rounded-md border border-border bg-[#FAFAF8] p-3 space-y-3">
           <ol className="list-decimal pl-5 text-sm text-text-muted space-y-1">

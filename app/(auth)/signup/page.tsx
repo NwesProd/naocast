@@ -58,7 +58,7 @@ function SignupForm() {
     await signIn("credentials", { email, password, redirect: false });
 
     // Le compte est créé : on enchaîne sur le paiement du forfait choisi (carte demandée dès maintenant,
-    // débitée seulement après l'essai pour basic).
+    // débitée seulement après l'essai de 7 jours).
     const checkout = await fetch("/api/stripe/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

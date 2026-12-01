@@ -35,7 +35,7 @@ interface EpisodeCardProps {
   episodeNumber: number | null;
   releaseDateLabel: string | null;
   fallbackLabel: string;
-  // Free et basic : un épisode validé ne peut plus être supprimé (cf. lib/plan.ts).
+  // Ancien compte gratuit (1 épisode au total) : un épisode validé ne peut plus être supprimé (cf. lib/plan.ts).
   deletionLockedWhenValidated: boolean;
 }
 

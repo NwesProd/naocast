@@ -17,11 +17,10 @@ enum ProfileType {
   AUTRE
 }
 
-// naocast free : Montage/Transcript, 1 épisode au total.
-// naocast basic : Montage/Transcript, 10 épisodes/mois, 1 podcast.
-// naocast infinity : tous les modules, illimité, multi-podcast (abonnement).
-// naocast lifetime : tous les modules, illimité, multi-podcast (paiement
-// unique, offre limitée à 50 utilisateurs).
+// naocast free : Montage/Transcript, 1 épisode au total (ancien forfait, plus proposé, les comptes existants le gardent).
+// naocast basic : tous les modules, épisodes illimités, 1 podcast, 10 Go (abonnement, essai de 7 jours).
+// naocast infinity : comme basic + multi-podcast prévu, 50 Go (abonnement, essai de 7 jours).
+// naocast lifetime : comme infinity (paiement unique, plus en vente, les comptes existants le gardent).
 enum Plan {
   FREE
   BASIC

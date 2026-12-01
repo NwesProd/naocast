@@ -110,7 +110,7 @@ export function episodeDisplayStatus(
 export function firstOpenModuleHref(
   episodeId: string,
   state: EpisodeModuleState,
-  // Sans accès à Script/Invités (free, basic), on commence au Montage : jamais un module verrouillé.
+  // Sans accès à Script/Invités (ancien compte gratuit), on commence au Montage : jamais un module verrouillé.
   opts: { prodEnabled?: boolean; diffusionEnabled?: boolean } = {}
 ): string {
   if (!state.title) return `/episodes/${episodeId}/new`;

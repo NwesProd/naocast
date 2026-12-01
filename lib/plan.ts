@@ -1,7 +1,9 @@
 import type { Plan } from "@/app/generated/prisma/client";
 
-// Les 4 forfaits naocast. : modules accessibles, limite d'épisodes, et prix
-// affiché (les Price IDs Stripe réels vivent dans les variables d'env, cf.
+// Les forfaits naocast. : modules accessibles, limite d'épisodes et stockage inclus
+// (basic et infinity sont vendus, lifetime n'est plus en vente mais reste actif pour les
+// comptes qui l'ont, free n'est plus proposé mais les anciens comptes le gardent).
+// Les prix sont dans lib/offers.ts (les Price IDs Stripe réels vivent dans les variables d'env, cf.
 // lib/stripe.ts, jamais en dur ici pour pouvoir changer d'environnement
 // Stripe test/live sans toucher au code).
 export type ModuleKey = "script" | "invites" | "tournage" | "montage" | "transcript" | "extraits" | "miniature" | "diffusion" | "lead-magnet" | "sponsoring" | "mcp";
@@ -54,10 +56,10 @@ export const PLAN_MULTI_PODCAST: Record<Plan, boolean> = {
   LIFETIME: true,
 };
 
-// Un épisode validé (exporté) ne peut plus être supprimé sur les forfaits à
-// quota (free : 1 épisode au total, basic : 10 par mois) : sinon supprimer puis
-// recréer un épisode contournerait la limite. Sans objet pour infinity et
-// lifetime (épisodes illimités).
+// Un épisode validé (exporté) ne peut plus être supprimé sur le forfait à quota
+// (free : 1 épisode au total, anciens comptes) : sinon supprimer puis recréer un
+// épisode contournerait la limite. Sans objet pour basic, infinity et lifetime
+// (épisodes illimités).
 export const PLAN_LOCKS_VALIDATED_EPISODE_DELETION: Record<Plan, boolean> = {
   FREE: true,
   BASIC: false,
@@ -67,7 +69,8 @@ export const PLAN_LOCKS_VALIDATED_EPISODE_DELETION: Record<Plan, boolean> = {
 
 export const LIFETIME_SEATS_LIMIT = 50;
 
-// Stockage inclus par forfait, en Go (affiché sur la page tarifs ; pas encore bloquant).
+// Stockage inclus par forfait, en Go : appliqué par lib/storageQuota.ts (blocage des envois, jauge, page « Gérer mon
+// stockage »). FREE : valeur indicative, les anciens comptes gratuits n'ont pas de plafond.
 export const PLAN_STORAGE_GB: Record<Plan, number> = { FREE: 2, BASIC: 10, INFINITY: 50, LIFETIME: 50 };
 
 // Modules réellement construits, avec leur libellé : ce sont les seuls qu'on

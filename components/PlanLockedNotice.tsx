@@ -6,9 +6,9 @@ export function PlanLockedNotice({ moduleLabel }: { moduleLabel: string }) {
   return (
     <div className="rounded-xl border border-border bg-white p-8 text-center space-y-3 max-w-md mx-auto mt-12">
       <p className="text-3xl">🔒</p>
-      <h2 className="font-semibold text-ink">{moduleLabel} est réservé à naocast infinity</h2>
+      <h2 className="font-semibold text-ink">{moduleLabel} n&apos;est pas inclus dans votre forfait</h2>
       <p className="text-sm text-text-muted">
-        Passez à naocast infinity ou naocast lifetime pour débloquer ce module et tous les autres.
+        Passez à naocast basic ou naocast infinity pour débloquer ce module et tous les autres.
       </p>
       <Link
         href="/billing"

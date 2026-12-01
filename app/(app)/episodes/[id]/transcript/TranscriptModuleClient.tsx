@@ -249,7 +249,7 @@ export function TranscriptModuleClient({
         <div>
           <h1 className="text-lg font-bold text-ink">Transcript</h1>
           <p className="text-sm text-text-muted">
-            Le transcript complet de l&apos;épisode, avec reconnaissance des locuteurs.
+            Le transcript complet de l&apos;épisode.
           </p>
         </div>
         {transcript.length > 0 && (

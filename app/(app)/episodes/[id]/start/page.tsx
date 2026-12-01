@@ -6,8 +6,8 @@ import { hasModuleAccess } from "@/lib/plan";
 import { EPISODE_COUNTS_SELECT, firstOpenModuleHref } from "@/lib/moduleProgress";
 
 // Porte d'entrée d'un épisode (création, clic sur sa carte) : redirige vers le premier module
-// non validé auquel le forfait donne accès (Script pour un épisode neuf en infinity/lifetime,
-// Intro sinon), jamais vers un module verrouillé.
+// non validé auquel le forfait donne accès (Script pour un épisode neuf quand tous les modules sont inclus,
+// Montage pour un ancien compte gratuit), jamais vers un module verrouillé.
 export default async function EpisodeStartPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user) redirect("/login");

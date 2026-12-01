@@ -50,7 +50,7 @@ export async function POST(req: Request) {
 
   const access = await getUserAccess(row.userId).catch(() => null);
   if (!access || !hasModuleAccess(access.plan, "mcp", access.extraModules)) {
-    return error("access_denied", "Le connecteur Claude est réservé à naocast infinity et naocast lifetime.", 403);
+    return error("access_denied", "Le connecteur Claude est inclus dans naocast basic et naocast infinity.", 403);
   }
 
   const tokens = await issueConnectionTokens(row.userId, row.client);

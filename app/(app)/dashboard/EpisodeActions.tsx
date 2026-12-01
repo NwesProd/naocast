@@ -46,7 +46,7 @@ export function EpisodeActions({
   title: string | null;
   fallbackLabel: string;
   status: string;
-  // Free et basic : un épisode validé ne peut plus être supprimé (cf. lib/plan.ts).
+  // Ancien compte gratuit (1 épisode au total) : un épisode validé ne peut plus être supprimé (cf. lib/plan.ts).
   deletionLockedWhenValidated: boolean;
   gearClassName?: string;
 }) {

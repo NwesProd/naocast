@@ -34,7 +34,7 @@ export async function POST(req: Request) {
 
   const access = await getUserAccess(session.user.id);
   if (!hasModuleAccess(access.plan, "mcp", access.extraModules)) {
-    return redirectTo(request.redirectUri, { error: "access_denied", error_description: "Connecteur réservé à naocast infinity et lifetime.", state: request.state });
+    return redirectTo(request.redirectUri, { error: "access_denied", error_description: "Le connecteur Claude est inclus dans naocast basic et naocast infinity.", state: request.state });
   }
 
   const code = randomSecret();

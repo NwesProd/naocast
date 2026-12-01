@@ -82,7 +82,7 @@ export async function assertModuleAccess(userId: string, module: ModuleKey): Pro
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { plan: true, extraModules: true, paymentPending: true } });
   if (user.paymentPending) throw new ModuleLockedError("Choisis d'abord ton forfait pour commencer ton essai gratuit.");
   if (!hasModuleAccess(user.plan, module, user.extraModules)) {
-    throw new ModuleLockedError(`Ce module est réservé à naocast infinity et naocast lifetime.`);
+    throw new ModuleLockedError("Ce module n'est pas inclus dans votre forfait actuel : passez à naocast basic ou naocast infinity.");
   }
 }
 

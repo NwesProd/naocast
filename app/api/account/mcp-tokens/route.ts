@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   const userId = await requireUserId();
   const access = await getUserAccess(userId);
   if (!hasModuleAccess(access.plan, "mcp", access.extraModules)) {
-    return NextResponse.json({ error: "Le connecteur Claude est réservé à naocast infinity et naocast lifetime." }, { status: 403 });
+    return NextResponse.json({ error: "Le connecteur Claude est inclus dans naocast basic et naocast infinity." }, { status: 403 });
   }
   const parsed = postSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Requête invalide." }, { status: 400 });

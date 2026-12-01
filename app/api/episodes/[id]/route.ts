@@ -105,9 +105,9 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     return errorResponse(err);
   }
 
-  // Free et basic : un épisode exporté ne peut plus être supprimé (cf.
+  // Ancien compte gratuit (1 épisode au total) : un épisode exporté ne peut plus être supprimé (cf.
   // PLAN_LOCKS_VALIDATED_EPISODE_DELETION), ce qui permettrait de contourner
-  // le quota en recommençant avec un nouvel épisode "vierge". Infinity et
+  // le quota en recommençant avec un nouvel épisode "vierge". Basic, infinity et
   // lifetime, sans limite d'épisodes, peuvent le supprimer.
   const plan = await getUserPlan(userId);
   if (episode.status === "EXPORTED" && PLAN_LOCKS_VALIDATED_EPISODE_DELETION[plan]) {

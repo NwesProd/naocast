@@ -460,7 +460,7 @@ export function SidebarNav({
                   className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-peach-muted/50 cursor-not-allowed"
                   title={
                     planLocked
-                      ? "Réservé à naocast infinity et naocast lifetime"
+                      ? "Inclus dans naocast basic et naocast infinity"
                       : mod.label === "Montage" ||
                           mod.label === "Transcript" ||
                           mod.label === "Invités" ||

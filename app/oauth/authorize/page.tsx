@@ -31,7 +31,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
           <p className="text-sm text-[#8A2E1F]">{request.error} Retournez dans Claude et relancez la connexion.</p>
         ) : !allowed ? (
           <p className="text-sm rounded-md bg-peach p-3 text-peach-ink">
-            Le connecteur Claude est réservé à naocast infinity et naocast lifetime. Votre forfait actuel n&apos;y donne pas accès.
+            Le connecteur Claude est inclus dans naocast basic et naocast infinity. Votre forfait actuel n&apos;y donne pas accès.
           </p>
         ) : (
           <form method="POST" action="/api/oauth/authorize" className="space-y-4">
