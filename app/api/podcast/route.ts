@@ -1,3 +1,4 @@
+import { guardStorage } from "@/lib/storageQuota";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { putObject, putLocalFile, deleteObject } from "@/lib/storage";
@@ -45,6 +46,9 @@ export async function POST(req: Request) {
     }
     throw err;
   }
+
+  const blocked = await guardStorage(userId, { req });
+  if (blocked) return blocked;
 
   const tmpDir = await mkdtemp(path.join(tmpdir(), "podtool-podcast-"));
 

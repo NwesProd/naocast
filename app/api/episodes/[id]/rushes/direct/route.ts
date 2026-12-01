@@ -1,3 +1,4 @@
+import { guardStorage } from "@/lib/storageQuota";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { z } from "zod";
@@ -24,7 +25,7 @@ import { getDurationSec } from "@/lib/pipeline/ffmpeg";
 const PART_SIZE = 32 * 1024 * 1024;
 
 const bodySchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("init"), filename: z.string().min(1).max(300), contentType: z.string().max(200).optional() }),
+  z.object({ action: z.literal("init"), filename: z.string().min(1).max(300), contentType: z.string().max(200).optional(), size: z.number().int().min(0).optional() }),
   z.object({ action: z.literal("part-url"), key: z.string(), uploadId: z.string(), partNumber: z.number().int().min(1).max(10000) }),
   z.object({
     action: z.literal("complete"),
@@ -53,6 +54,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (storageMode !== "s3") return NextResponse.json({ direct: false });
 
   if (body.action === "init") {
+    const blocked = await guardStorage(userId, { bytes: body.size });
+    if (blocked) return blocked;
     const safeName = body.filename.replace(/[\\/]/g, "_");
     const key = `rushes/${episodeId}/${randomUUID()}-${safeName}`;
     const uploadId = await createDirectUpload(key, body.contentType);

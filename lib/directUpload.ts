@@ -51,7 +51,7 @@ async function uploadDirect(
   file: File,
   onProgress: (bytesSent: number) => void
 ): Promise<"done" | null> {
-  const initRes = await post(base, { action: "init", filename: file.name, contentType: file.type || "application/octet-stream", ...initExtra });
+  const initRes = await post(base, { action: "init", filename: file.name, contentType: file.type || "application/octet-stream", size: file.size, ...initExtra });
   if (!initRes.ok) {
     const data = await initRes.json().catch(() => ({}));
     throw new Error(data.error || `Échec de l'upload (code ${initRes.status}).`);

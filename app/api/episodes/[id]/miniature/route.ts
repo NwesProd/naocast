@@ -1,3 +1,4 @@
+import { guardStorage } from "@/lib/storageQuota";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { createWriteStream } from "fs";
@@ -26,6 +27,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   } catch {
     return NextResponse.json({ error: "Épisode introuvable." }, { status: 404 });
   }
+
+  const blocked = await guardStorage(userId, { req });
+  if (blocked) return blocked;
 
   const tmpDir = await mkdtemp(path.join(tmpdir(), "naocast-miniature-"));
   try {

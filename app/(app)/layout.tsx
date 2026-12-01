@@ -4,6 +4,7 @@ import { auth, signOut } from "@/auth";
 import { prisma } from "@/lib/db";
 import { getSignedDownloadUrl } from "@/lib/storage";
 import { getEpisodeUsage } from "@/lib/entitlements";
+import { getStorageStatus } from "@/lib/storageQuota";
 import { SidebarNav } from "@/components/SidebarNav";
 import { FeedbackWidget } from "@/components/FeedbackWidget";
 import { ChecklistPanel } from "@/components/ChecklistPanel";
@@ -43,6 +44,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? await prisma.checklistItem.findMany({ where: { podcastId: podcast.id }, orderBy: { createdAt: "asc" }, select: { id: true, text: true, done: true } })
     : null;
   const usage = session?.user ? await getEpisodeUsage(session.user.id) : null;
+  // Jauge de stockage : un rapport vieux de 5 minutes suffit à l'affichage (le blocage des envois, lui, relit de façon plus fraîche).
+  const storageStatus = session?.user ? await getStorageStatus(session.user.id, 5 * 60 * 1000).catch(() => null) : null;
   const podcastHeader = podcast
     ? { title: podcast.title, coverUrl: podcast.coverKey ? await getSignedDownloadUrl(podcast.coverKey) : null }
     : null;
@@ -55,6 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           plan={user?.plan ?? "FREE"}
           extraModules={user?.extraModules ?? []}
           usage={usage ?? { plan: "FREE", planLabel: "naocast free", used: 0, limit: 1, periodLabel: "au total" }}
+          storage={storageStatus ? { usedBytes: storageStatus.usedBytes, limitBytes: storageStatus.limitBytes } : null}
         />
         {session?.user && (
           <form

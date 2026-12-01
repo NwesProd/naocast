@@ -8,6 +8,7 @@ import { deleteObject, getObjectBuffer, getSignedDownloadUrl, getSignedUploadUrl
 import { randomUUID } from "crypto";
 import { registerFinalVideo } from "@/lib/finalDelivery";
 import { optimizeCover } from "@/lib/image";
+import { assertStorageAvailable, StorageQuotaError } from "@/lib/storageQuota";
 import { formatShootTime } from "@/lib/shootMarkers";
 import { scriptToHtml, scriptToPlainText } from "@/lib/scriptText";
 import { extractDocumentText } from "@/lib/documentText";
@@ -495,6 +496,12 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
       if (!episode) return fail("Épisode introuvable.");
       if (episode.status === "EXPORTED") return fail("Le montage est validé : demande à l'utilisateur de retirer la validation dans le module Montage.");
       if (storageMode !== "s3") return fail("Le dépôt par le connecteur n'est pas disponible dans cet environnement.");
+      try {
+        await assertStorageAvailable(user.userId);
+      } catch (err) {
+        if (err instanceof StorageQuotaError) return fail(err.message);
+        throw err;
+      }
       const type = contentType || "video/mp4";
       const key = `episodes/${episodeId}/final/${randomUUID()}-${filename.replace(/[\\/]/g, "_")}`;
       return json({ key, uploadUrl: await getSignedUploadUrl(key, type), method: "PUT", contentType: type, expiresInSeconds: 6 * 3600 });
@@ -594,6 +601,12 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
       if (!episode) return fail("Épisode introuvable.");
       if (storageMode !== "s3") return fail("Le dépôt par le connecteur n'est pas disponible dans cet environnement.");
       if (!COVER_TYPES.includes(contentType)) return fail("Format non pris en charge : image JPG, PNG ou WebP.");
+      try {
+        await assertStorageAvailable(user.userId);
+      } catch (err) {
+        if (err instanceof StorageQuotaError) return fail(err.message);
+        throw err;
+      }
       const key = `episodes/${episodeId}/miniature/upload-${randomUUID()}-${filename.replace(/[^\w.\-]+/g, "_")}`;
       return json({ key, uploadUrl: await getSignedUploadUrl(key, contentType), method: "PUT", contentType, expiresInSeconds: 3600 });
     }

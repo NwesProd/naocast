@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAdminPage } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { PLAN_MODULES, BUILT_MODULES } from "@/lib/plan";
-import { getStorageReport, type UserStorage } from "@/lib/storageStats";
+import { getStorageReport, type UserStorage, isUselessFile } from "@/lib/storageStats";
 import { Pill, PlanPill, StatusPill, formatBytes, formatDate, formatDateTime } from "../../ui";
 import { StorageCleanup } from "./StorageCleanup";
 import type { FileKind, FileState } from "@/lib/storageStats";
@@ -186,7 +186,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
           <>
             <StorageCleanup
               userId={user.id}
-              files={storage.list.filter((f) => f.state !== "used").length}
+              files={storage.list.filter(isUselessFile).length}
               bytes={storage.reclaimableBytes}
             />
             <div className="admin-table-wrap">

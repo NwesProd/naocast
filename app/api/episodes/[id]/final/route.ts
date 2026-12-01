@@ -1,3 +1,4 @@
+import { guardStorage } from "@/lib/storageQuota";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { createWriteStream } from "fs";
@@ -25,7 +26,7 @@ import { registerFinalVideo } from "@/lib/finalDelivery";
 const PART_SIZE = 32 * 1024 * 1024;
 
 const bodySchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("init"), filename: z.string().min(1).max(300), contentType: z.string().max(200).optional() }),
+  z.object({ action: z.literal("init"), filename: z.string().min(1).max(300), contentType: z.string().max(200).optional(), size: z.number().int().min(0).optional() }),
   z.object({ action: z.literal("part-url"), key: z.string(), uploadId: z.string(), partNumber: z.number().int().min(1).max(10000) }),
   z.object({
     action: z.literal("complete"),
@@ -47,6 +48,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   // Repli sans envoi direct : multipart classique via le serveur (stockage local).
   if ((req.headers.get("content-type") || "").startsWith("multipart/")) {
+    const blocked = await guardStorage(userId, { req });
+    if (blocked) return blocked;
     const tmpDir = await mkdtemp(path.join(tmpdir(), "naocast-final-"));
     try {
       let key: string | null = null;
@@ -75,6 +78,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (storageMode !== "s3") return NextResponse.json({ direct: false });
 
   if (body.action === "init") {
+    const blocked = await guardStorage(userId, { bytes: body.size });
+    if (blocked) return blocked;
     const key = `episodes/${episodeId}/final/${randomUUID()}-${body.filename.replace(/[\\/]/g, "_")}`;
     const uploadId = await createDirectUpload(key, body.contentType);
     return NextResponse.json({ direct: true, key, uploadId, partSize: PART_SIZE });

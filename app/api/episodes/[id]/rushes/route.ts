@@ -1,3 +1,4 @@
+import { guardStorage } from "@/lib/storageQuota";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/db";
@@ -37,6 +38,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const contentType = req.headers.get("content-type") || "";
 
   if (contentType.includes("multipart/form-data")) {
+    const blocked = await guardStorage(userId, { req });
+    if (blocked) return blocked;
     const tmpDir = await mkdtemp(path.join(tmpdir(), "podtool-rush-"));
     let originalFilename: string | null = null;
     let tmpPath: string | null = null;
@@ -108,6 +111,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       await rm(tmpDir, { recursive: true, force: true });
     }
   }
+
+  // Pas d'écran pour cet import par lien aujourd'hui (l'API l'accepte encore) : on vérifie quand même qu'il reste de la place.
+  const blocked = await guardStorage(userId);
+  if (blocked) return blocked;
 
   const bodySchema = z.object({
     type: z.enum(["SMASH", "GOOGLE_DRIVE", "DROPBOX"]),

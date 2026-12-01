@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { withAdmin } from "@/lib/adminApi";
 import { deleteObject } from "@/lib/storage";
-import { getStorageReport, invalidateStorageReport } from "@/lib/storageStats";
+import { getStorageReport, invalidateStorageReport, isUselessFile } from "@/lib/storageStats";
 import { purgeEpisodeRushes } from "@/lib/pipeline/cleanup";
 
 // Libère le stockage d'un utilisateur : supprime ses fichiers inutiles (rushs d'un
@@ -11,7 +11,7 @@ export const POST = withAdmin<{ params: Promise<{ id: string }> }>(async (_req, 
   const { id } = await params;
   invalidateStorageReport();
   const report = await getStorageReport();
-  const useless = (report.byUser.get(id)?.list ?? []).filter((f) => f.state !== "used");
+  const useless = (report.byUser.get(id)?.list ?? []).filter(isUselessFile);
   if (useless.length === 0) return NextResponse.json({ deletedFiles: 0, freedBytes: 0 });
 
   // Rushs devenus inutiles : on supprime aussi leurs lignes (sinon l'épisode référencerait des fichiers absents).

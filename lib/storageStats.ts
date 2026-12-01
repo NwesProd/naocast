@@ -29,6 +29,16 @@ export interface StoredFile {
   state: FileState;
   episodeId: string | null;
   episodeTitle: string | null;
+  modifiedAt: number | null; // date de dernière modification du fichier (ms), si connue
+}
+
+// Un fichier non référencé tout récent peut être un envoi en cours (le fichier arrive avant sa ligne en base) : on ne le
+// considère comme inutile qu'au bout de quelques heures. Un fichier "stale" (rushs d'un montage validé) l'est tout de suite.
+const UNREFERENCED_GRACE_MS = 2 * 60 * 60 * 1000;
+export function isUselessFile(f: Pick<StoredFile, "state" | "modifiedAt">): boolean {
+  if (f.state === "stale") return true;
+  if (f.state === "unreferenced") return !f.modifiedAt || Date.now() - f.modifiedAt > UNREFERENCED_GRACE_MS;
+  return false;
 }
 
 export interface UserStorage {
@@ -69,9 +79,13 @@ async function buildReport(): Promise<StorageReport> {
       montageValidatedExternally: true,
       introKey: true,
       outroKey: true,
+      coverKey: true,
+      thumbnailKey: true,
       podcast: { select: { userId: true } },
     },
   });
+  const clipRows = await prisma.clip.findMany({ where: { fileKey: { not: null } }, select: { fileKey: true } });
+  const mediaRows = await prisma.mediaAsset.findMany({ select: { key: true, podcast: { select: { userId: true } } } });
   const rushRows = await prisma.rushSource.findMany({ select: { storageKey: true, previewKey: true } });
   const exportRows = await prisma.exportAsset.findMany({ select: { storageKey: true } });
   const podcasts = await prisma.podcast.findMany({
@@ -83,6 +97,7 @@ async function buildReport(): Promise<StorageReport> {
       logoKey: true,
       introPreviewKey: true,
       outroPreviewKey: true,
+      jingleKey: true,
       referenceFiles: true,
     },
   });
@@ -90,7 +105,7 @@ async function buildReport(): Promise<StorageReport> {
   const episodeById = new Map(episodes.map((e) => [e.id, e]));
   const ownerOfPodcastKey = new Map<string, string>();
   for (const p of podcasts) {
-    const keys = [p.coverKey, p.introKey, p.outroKey, p.logoKey, p.introPreviewKey, p.outroPreviewKey];
+    const keys = [p.coverKey, p.introKey, p.outroKey, p.logoKey, p.jingleKey, p.introPreviewKey, p.outroPreviewKey];
     const refs = Array.isArray(p.referenceFiles) ? (p.referenceFiles as { key?: unknown }[]) : [];
     for (const r of refs) if (typeof r?.key === "string") keys.push(r.key);
     for (const k of keys) if (k) ownerOfPodcastKey.set(k, p.userId);
@@ -100,10 +115,13 @@ async function buildReport(): Promise<StorageReport> {
   const rushKeys = new Set(rushRows.map((r) => r.storageKey).filter((k): k is string => !!k));
   const rushPreviewKeys = new Set(rushRows.map((r) => r.previewKey).filter((k): k is string => !!k));
   const referenced = new Set<string>([...rushKeys, ...rushPreviewKeys, ...exportRows.map((e) => e.storageKey)]);
-  for (const e of episodes) for (const k of [e.introKey, e.outroKey]) if (k) referenced.add(k);
+  for (const e of episodes) for (const k of [e.introKey, e.outroKey, e.coverKey, e.thumbnailKey]) if (k) referenced.add(k);
+  for (const c of clipRows) if (c.fileKey) referenced.add(c.fileKey);
+  // Bibliothèque de médias du podcast : rattachée à son propriétaire, comme la pochette ou le logo.
+  for (const m of mediaRows) ownerOfPodcastKey.set(m.key, m.podcast.userId);
 
   const report: StorageReport = { totalBytes: 0, totalFiles: 0, byUser: new Map(), orphanBytes: 0, orphanFiles: 0, orphanKeys: [] };
-  for (const { key, size } of objects) {
+  for (const { key, size, lastModified } of objects) {
     report.totalBytes += size;
     report.totalFiles += 1;
 
@@ -149,8 +167,9 @@ async function buildReport(): Promise<StorageReport> {
     entry.bytes += size;
     entry.files += 1;
     entry[category] += size;
-    entry.list.push({ key, size, kind, state, episodeId: episode?.id ?? null, episodeTitle: episode?.title ?? null });
-    if (state !== "used") entry.reclaimableBytes += size;
+    const file: StoredFile = { key, size, kind, state, episodeId: episode?.id ?? null, episodeTitle: episode?.title ?? null, modifiedAt: lastModified ? lastModified.getTime() : null };
+    entry.list.push(file);
+    if (isUselessFile(file)) entry.reclaimableBytes += size;
     report.byUser.set(owner, entry);
   }
   return report;
@@ -161,8 +180,10 @@ export function invalidateStorageReport(): void {
   cache = null;
 }
 
-export function getStorageReport(): Promise<StorageReport> {
-  if (!cache || Date.now() - cache.at > CACHE_TTL_MS) {
+// `maxAgeMs` : âge maximal accepté pour le rapport en cache (par défaut 3 minutes). Les contrôles de quota et les écrans
+// qui doivent être à jour demandent un âge plus court.
+export function getStorageReport(maxAgeMs: number = CACHE_TTL_MS): Promise<StorageReport> {
+  if (!cache || Date.now() - cache.at > maxAgeMs) {
     const promise = buildReport();
     cache = { at: Date.now(), promise };
     // Un échec ne reste pas en cache : le prochain affichage réessaie.
@@ -173,8 +194,8 @@ export function getStorageReport(): Promise<StorageReport> {
   return cache.promise;
 }
 
-export async function getUserStorage(userId: string): Promise<UserStorage> {
-  const report = await getStorageReport();
+export async function getUserStorage(userId: string, maxAgeMs: number = CACHE_TTL_MS): Promise<UserStorage> {
+  const report = await getStorageReport(maxAgeMs);
   return report.byUser.get(userId) ?? emptyUser();
 }
 

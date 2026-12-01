@@ -1,5 +1,6 @@
 "use client";
 
+import { formatSize } from "@/lib/formatSize";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -76,6 +77,29 @@ function CrownIcon() {
   );
 }
 
+// Jauge de stockage (poids utilisé / inclus dans le forfait) qui mène à la page « Gérer mon stockage ».
+function StorageGauge({ storage }: { storage: SidebarStorage }) {
+  const { usedBytes, limitBytes } = storage;
+  const percent = limitBytes ? Math.min(100, Math.round((usedBytes / limitBytes) * 100)) : 0;
+  const tone = percent >= 100 ? "bg-[#8A2E1F]" : percent >= 80 ? "bg-primary-button" : "bg-accent-teal";
+  return (
+    <Link href="/storage" className="block space-y-1 rounded-md hover:bg-white/70 transition -mx-1 px-1 py-0.5">
+      <p className="text-[11px] text-peach-muted">
+        Stockage : {formatSize(usedBytes)}
+        {limitBytes ? ` / ${formatSize(limitBytes)}` : ""}
+      </p>
+      {limitBytes ? (
+        <div className="h-1.5 w-full rounded-pill bg-peach-muted/20 overflow-hidden">
+          <div className={`h-full rounded-pill ${tone}`} style={{ width: `${Math.max(percent, 4)}%` }} />
+        </div>
+      ) : null}
+      <p className={`text-[11px] font-semibold ${percent >= 80 ? "text-[#8A2E1F]" : "text-peach-muted underline"}`}>
+        {percent >= 100 ? "Stockage plein, libérer de la place" : percent >= 80 ? "Bientôt plein, gérer mon stockage" : "Gérer mon stockage"}
+      </p>
+    </Link>
+  );
+}
+
 // Aperçu du forfait en bas de sidebar (cf. maquette fournie) : nom du
 // forfait, quota d'épisodes consommé (masqué si illimité), et accès rapide
 // à /billing pour upgrader. La prop `usage` (calculée côté serveur dans le
@@ -86,15 +110,19 @@ function CrownIcon() {
 // valeur d'avant l'action (constaté en conditions réelles : recréer un
 // épisode juste après en avoir supprimé un ne remettait pas le compteur à
 // jour). EPISODE_UPDATED_EVENT est déjà émis après ces actions ailleurs.
-function PlanUsageCard({ usage: initialUsage }: { usage: SidebarUsage }) {
+function PlanUsageCard({ usage: initialUsage, storage: initialStorage }: { usage: SidebarUsage; storage: SidebarStorage | null }) {
   const [usage, setUsage] = useState(initialUsage);
+  const [storage, setStorage] = useState(initialStorage);
 
   useEffect(() => {
     function reload() {
       fetch("/api/usage")
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (data) setUsage(data);
+          if (data) {
+            setUsage(data);
+            if (data.storage) setStorage(data.storage);
+          }
         })
         .catch(() => {
           // best-effort : une erreur transitoire garde juste l'affichage précédent.
@@ -128,6 +156,7 @@ function PlanUsageCard({ usage: initialUsage }: { usage: SidebarUsage }) {
           </div>
         </>
       )}
+      {storage && <StorageGauge storage={storage} />}
       {usage.plan !== "LIFETIME" && (
         <Link
           href="/billing"
@@ -162,6 +191,11 @@ interface PodcastHeader {
   coverUrl: string | null;
 }
 
+export interface SidebarStorage {
+  usedBytes: number;
+  limitBytes: number | null; // null : pas de plafond
+}
+
 export interface SidebarUsage {
   plan: Plan;
   planLabel: string;
@@ -175,12 +209,14 @@ export function SidebarNav({
   plan,
   extraModules,
   usage,
+  storage,
 }: {
   podcastHeader: PodcastHeader | null;
   plan: Plan;
   // Modules activés à la main par l'admin pour ce compte (hors forfait).
   extraModules: string[];
   usage: SidebarUsage;
+  storage: SidebarStorage | null;
 }) {
   const pathname = usePathname();
   const urlEpisodeId = pathname.match(/^\/episodes\/([^/]+)/)?.[1] || null;
@@ -449,7 +485,7 @@ export function SidebarNav({
           (rendue par le layout parent, hors de ce composant). */}
       <div className="shrink-0 pt-3 pb-1 space-y-2">
         <hr className="border-peach-muted/20" />
-        <PlanUsageCard usage={usage} />
+        <PlanUsageCard usage={usage} storage={storage} />
         <Link
           href="/account"
           className={`block rounded-md px-3 py-2 text-sm font-medium ${

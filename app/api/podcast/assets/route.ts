@@ -1,3 +1,4 @@
+import { guardStorage } from "@/lib/storageQuota";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { createWriteStream } from "fs";
@@ -23,6 +24,9 @@ export async function POST(req: Request) {
   }
   const podcast = await prisma.podcast.findUnique({ where: { userId } });
   if (!podcast) return NextResponse.json({ error: "Enregistrez d'abord le titre du podcast." }, { status: 400 });
+
+  const blocked = await guardStorage(userId, { req });
+  if (blocked) return blocked;
 
   const tmpDir = await mkdtemp(path.join(tmpdir(), "naocast-asset-"));
   try {

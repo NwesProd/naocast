@@ -1,3 +1,4 @@
+import { guardStorage } from "@/lib/storageQuota";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { createWriteStream } from "fs";
@@ -19,6 +20,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   await requireOwnedEpisode(userId, episodeId);
   const clip = await prisma.clip.findFirst({ where: { id: clipId, episodeId } });
   if (!clip) return NextResponse.json({ error: "Extrait introuvable." }, { status: 404 });
+
+  const blocked = await guardStorage(userId, { req });
+  if (blocked) return blocked;
 
   const tmpDir = await mkdtemp(path.join(tmpdir(), "naocast-clip-"));
   try {
