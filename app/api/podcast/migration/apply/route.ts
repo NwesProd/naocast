@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   const userId = await requireUserId();
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
-  const podcast = await prisma.podcast.findUnique({ where: { userId } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
   if (!podcast) return NextResponse.json({ error: "Crée d'abord ton podcast." }, { status: 404 });
 
   let feed;

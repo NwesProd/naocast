@@ -1,5 +1,6 @@
 "use client";
 
+import { PodcastSwitcher, type SwitcherPodcast } from "@/components/PodcastSwitcher";
 import { formatSize } from "@/lib/formatSize";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -206,12 +207,19 @@ export interface SidebarUsage {
 
 export function SidebarNav({
   podcastHeader,
+  podcasts,
+  activePodcastId,
+  canCreatePodcast,
   plan,
   extraModules,
   usage,
   storage,
 }: {
   podcastHeader: PodcastHeader | null;
+  // Podcasts du compte (sélecteur) : le podcast actif est celui dont le nom est affiché.
+  podcasts: SwitcherPodcast[];
+  activePodcastId: string | null;
+  canCreatePodcast: boolean;
   plan: Plan;
   // Modules activés à la main par l'admin pour ce compte (hors forfait).
   extraModules: string[];
@@ -371,27 +379,12 @@ export function SidebarNav({
       <div className="shrink-0 space-y-1">
         {podcastHeader && (
           <>
-            <Link
-              href="/podcast"
-              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold truncate ${
-                pathname === "/podcast" ? "bg-primary-button text-white" : "text-peach-ink hover:bg-white/40"
-              }`}
-              title={podcastHeader.title}
-            >
-              {podcastHeader.coverUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element -- fichier utilisateur servi dynamiquement (local ou signé), pas un asset buildé
-                <img
-                  src={podcastHeader.coverUrl}
-                  alt=""
-                  className="h-6 w-6 rounded object-cover shrink-0"
-                />
-              ) : (
-                <span className="h-6 w-6 rounded bg-peach-ink/20 text-[11px] font-bold flex items-center justify-center shrink-0">
-                  {podcastHeader.title.slice(0, 1).toUpperCase()}
-                </span>
-              )}
-              <span className="truncate">{podcastHeader.title}</span>
-            </Link>
+            <PodcastSwitcher
+              podcasts={podcasts.length > 0 ? podcasts : [{ id: "current", title: podcastHeader.title, coverUrl: podcastHeader.coverUrl }]}
+              activeId={activePodcastId ?? "current"}
+              canCreate={canCreatePodcast}
+              onSettingsPage={pathname === "/podcast"}
+            />
             <hr className="my-2 border-peach-muted/20" />
           </>
         )}

@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/db";
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
     if (err instanceof AuthError) return NextResponse.json({ error: "Votre session a expiré, reconnectez-vous." }, { status: 401 });
     throw err;
   }
-  const podcast = await prisma.podcast.findUnique({ where: { userId } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
   if (!podcast) return NextResponse.json({ error: "Enregistrez d'abord le titre du podcast." }, { status: 400 });
 
   let uploaded: BibleDocument | null = null;
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
   } else {
     next.push(doc);
   }
-  await prisma.podcast.update({ where: { userId }, data: { referenceFiles: next as unknown as Prisma.InputJsonValue } });
+  await prisma.podcast.update({ where: { id: podcast.id }, data: { referenceFiles: next as unknown as Prisma.InputJsonValue } });
 
   return NextResponse.json({ file: { ...doc, url: await getSignedDownloadUrl(doc.key) } });
 }

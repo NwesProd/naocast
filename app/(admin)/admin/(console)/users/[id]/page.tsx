@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdminPage } from "@/lib/admin";
@@ -44,7 +45,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
   const user = await prisma.user.findUnique({ where: { id } });
   if (!user) notFound();
 
-  const podcast = await prisma.podcast.findUnique({ where: { userId: id }, select: { id: true, title: true } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(id), select: { id: true, title: true } });
   const episodes = podcast
     ? await prisma.episode.findMany({
         where: { podcastId: podcast.id },

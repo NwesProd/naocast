@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/app/generated/prisma/client";
@@ -18,7 +19,7 @@ const bodySchema = z.object({ key: z.string().min(1) });
 // supprimé du stockage, le texte de la bible n'est pas touché.
 export async function DELETE(req: Request) {
   const userId = await requireUserId();
-  const podcast = await prisma.podcast.findUnique({ where: { userId } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
   if (!podcast) return NextResponse.json({ error: "Podcast introuvable." }, { status: 404 });
 
   const parsed = bodySchema.safeParse(await req.json());
@@ -37,7 +38,7 @@ export async function DELETE(req: Request) {
   });
 
   const updated = await prisma.podcast.update({
-    where: { userId },
+    where: { id: podcast.id },
     data: { referenceFiles: remaining as unknown as Prisma.InputJsonValue },
   });
 

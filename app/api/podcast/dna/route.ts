@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/app/generated/prisma/client";
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
     throw err;
   }
 
-  const existing = await prisma.podcast.findUnique({ where: { userId } });
+  const existing = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
   const newFiles: ReferenceFile[] = [];
 
   const fields = await parseMultipart(req, async (file) => {
@@ -58,20 +59,23 @@ export async function POST(req: Request) {
   const existingFiles = (existing?.referenceFiles as ReferenceFile[] | null) ?? [];
   const referenceFiles = [...existingFiles, ...newFiles];
 
-  const podcast = await prisma.podcast.upsert({
-    where: { userId },
-    update: {
-      title,
-      dna: fields.dna !== undefined ? fields.dna || null : undefined,
-      referenceFiles: referenceFiles as unknown as Prisma.InputJsonValue,
-    },
-    create: {
-      userId,
-      title,
-      dna: fields.dna || null,
-      referenceFiles: referenceFiles as unknown as Prisma.InputJsonValue,
-    },
-  });
+  const podcast = existing
+    ? await prisma.podcast.update({
+        where: { id: existing.id },
+        data: {
+          title,
+          dna: fields.dna !== undefined ? fields.dna || null : undefined,
+          referenceFiles: referenceFiles as unknown as Prisma.InputJsonValue,
+        },
+      })
+    : await prisma.podcast.create({
+        data: {
+          userId,
+          title,
+          dna: fields.dna || null,
+          referenceFiles: referenceFiles as unknown as Prisma.InputJsonValue,
+        },
+      });
 
   return jsonResponse(podcast);
 }

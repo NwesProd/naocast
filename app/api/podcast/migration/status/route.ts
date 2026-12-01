@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/authz";
@@ -5,7 +6,7 @@ import { requireUserId } from "@/lib/authz";
 // Migration : avancement de la copie des fichiers audio, épisode par épisode.
 export async function GET() {
   const userId = await requireUserId();
-  const podcast = await prisma.podcast.findUnique({ where: { userId } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
   if (!podcast) return NextResponse.json({ error: "Podcast introuvable." }, { status: 404 });
   const episodes = await prisma.episode.findMany({
     where: { podcastId: podcast.id, rssGuid: { not: null } },
@@ -29,7 +30,7 @@ export async function GET() {
 // Relance les copies en échec.
 export async function POST() {
   const userId = await requireUserId();
-  const podcast = await prisma.podcast.findUnique({ where: { userId } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
   if (!podcast) return NextResponse.json({ error: "Podcast introuvable." }, { status: 404 });
   const failed = await prisma.processingJob.findMany({ where: { type: "IMPORT_AUDIO", status: "FAILED", episode: { podcastId: podcast.id } } });
   await prisma.processingJob.updateMany({ where: { id: { in: failed.map((j) => j.id) } }, data: { status: "PENDING", errorMessage: null, startedAt: null, finishedAt: null } });

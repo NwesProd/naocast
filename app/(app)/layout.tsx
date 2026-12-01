@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { auth, signOut } from "@/auth";
@@ -5,6 +6,8 @@ import { prisma } from "@/lib/db";
 import { getSignedDownloadUrl } from "@/lib/storage";
 import { getEpisodeUsage } from "@/lib/entitlements";
 import { getStorageStatus } from "@/lib/storageQuota";
+import { listPodcasts } from "@/lib/podcastScope";
+import { PLAN_MULTI_PODCAST } from "@/lib/plan";
 import { SidebarNav } from "@/components/SidebarNav";
 import { FeedbackWidget } from "@/components/FeedbackWidget";
 import { ChecklistPanel } from "@/components/ChecklistPanel";
@@ -13,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await auth();
 
   const podcast = session?.user
-    ? await prisma.podcast.findUnique({ where: { userId: session.user.id }, select: { id: true, title: true, coverKey: true } })
+    ? await prisma.podcast.findFirst({ where: await activePodcastWhere(session.user.id), select: { id: true, title: true, coverKey: true } })
     : null;
   const user = session?.user
     ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { plan: true, extraModules: true, paymentPending: true } })
@@ -46,6 +49,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const usage = session?.user ? await getEpisodeUsage(session.user.id) : null;
   // Jauge de stockage : un rapport vieux de 5 minutes suffit à l'affichage (le blocage des envois, lui, relit de façon plus fraîche).
   const storageStatus = session?.user ? await getStorageStatus(session.user.id, 5 * 60 * 1000).catch(() => null) : null;
+  // Tous les podcasts du compte pour le sélecteur (couverture signée), le podcast actif en premier repère.
+  const allPodcasts = session?.user ? await listPodcasts(session.user.id) : [];
+  const switcherPodcasts = await Promise.all(
+    allPodcasts.map(async (p) => ({ id: p.id, title: p.title, coverUrl: p.coverKey ? await getSignedDownloadUrl(p.coverKey) : null }))
+  );
   const podcastHeader = podcast
     ? { title: podcast.title, coverUrl: podcast.coverKey ? await getSignedDownloadUrl(podcast.coverKey) : null }
     : null;
@@ -55,6 +63,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <aside className="w-56 shrink-0 bg-peach-sidebar flex flex-col h-screen sticky top-0 overflow-hidden pt-4">
         <SidebarNav
           podcastHeader={podcastHeader}
+          podcasts={switcherPodcasts}
+          activePodcastId={podcast?.id ?? null}
+          canCreatePodcast={PLAN_MULTI_PODCAST[user?.plan ?? "FREE"]}
           plan={user?.plan ?? "FREE"}
           extraModules={user?.extraModules ?? []}
           usage={usage ?? { plan: "FREE", planLabel: "naocast free", used: 0, limit: 1, periodLabel: "au total" }}

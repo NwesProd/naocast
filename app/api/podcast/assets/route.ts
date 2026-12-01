@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { guardStorage } from "@/lib/storageQuota";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
     if (err instanceof AuthError) return NextResponse.json({ error: "Votre session a expiré, reconnectez-vous." }, { status: 401 });
     throw err;
   }
-  const podcast = await prisma.podcast.findUnique({ where: { userId } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
   if (!podcast) return NextResponse.json({ error: "Enregistrez d'abord le titre du podcast." }, { status: 400 });
 
   const blocked = await guardStorage(userId, { req });

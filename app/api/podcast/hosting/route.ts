@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -26,11 +27,11 @@ export async function PATCH(req: Request) {
   if (d.ownerEmail && !/^\S+@\S+\.\S+$/.test(d.ownerEmail)) return NextResponse.json({ error: "E-mail invalide." }, { status: 400 });
   if (d.website && !/^https?:\/\//i.test(d.website)) return NextResponse.json({ error: "Le site web doit commencer par http:// ou https://." }, { status: 400 });
 
-  const current = await prisma.podcast.findUnique({ where: { userId } });
+  const current = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
   if (!current) return NextResponse.json({ error: "Crée d'abord ton podcast." }, { status: 404 });
 
   const podcast = await prisma.podcast.update({
-    where: { userId },
+    where: { id: current.id },
     data: {
       ...(d.hostingMode !== undefined ? { hostingMode: d.hostingMode } : {}),
       ...(d.author !== undefined ? { author: d.author.trim() || null } : {}),

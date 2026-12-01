@@ -1,3 +1,4 @@
+import { activePodcastId } from "@/lib/podcastScope";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/authz";
@@ -13,7 +14,7 @@ export async function PATCH(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
 
   const podcast = await prisma.podcast.update({
-    where: { userId },
+    where: { id: (await activePodcastId(userId)) ?? "none" },
     data: { bible: parsed.data.bible || null },
   });
 

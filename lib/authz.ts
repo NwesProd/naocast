@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 
@@ -37,7 +38,7 @@ export class NoPodcastError extends Error {
 // déjà vers /podcast dans ce cas, mais on bloque aussi l'API elle-même,
 // jamais seulement l'UI.
 export async function requirePodcast(userId: string) {
-  const podcast = await prisma.podcast.findUnique({ where: { userId } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
   if (!podcast) throw new NoPodcastError();
   return podcast;
 }

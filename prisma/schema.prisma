@@ -36,7 +36,9 @@ model User {
   createdAt    DateTime    @default(now())
 
   // Un seul podcast par compte au MVP (multi-podcasts hors scope)
-  podcast     Podcast?
+  podcasts    Podcast[]
+  // Podcast affiché dans naocast (sélecteur en haut de la barre latérale) ; sans valeur valide, le premier créé.
+  activePodcastId String?
   resetTokens PasswordResetToken[]
 
   // Abonnement (cf. lib/plan.ts pour les quotas/modules associés à chaque
@@ -142,7 +144,7 @@ model PasswordResetToken {
 
 model Podcast {
   id       String  @id @default(cuid())
-  userId   String  @unique
+  userId   String // plusieurs podcasts par compte (forfaits avec multi-podcast), cf. User.activePodcastId
   user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   title    String
   coverKey String? // clé de stockage (R2/B2) de la pochette
@@ -206,6 +208,8 @@ model Podcast {
   // Migration depuis un autre hébergeur : adresse de l'ancien flux et avancement (IMPORTING, REDIRECT, DONE).
   migrationFeedUrl String?
   migrationStatus  String?
+
+  @@index([userId])
 }
 
 // Bibliothèque de médias du podcast : jingles, transitions, sons et musiques

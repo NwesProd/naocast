@@ -42,7 +42,7 @@ export default async function AdminUsersPage({
       createdAt: true,
       subscriptionStatus: true,
       marketingOptOut: true,
-      podcast: { select: { title: true, _count: { select: { episodes: true } } } },
+      podcasts: { orderBy: { createdAt: "asc" }, select: { title: true, _count: { select: { episodes: true } } } },
     },
   });
 
@@ -142,8 +142,8 @@ export default async function AdminUsersPage({
                   <PlanPill plan={u.plan} />
                 </td>
                 <td>{u.profileType.toLowerCase()}</td>
-                <td>{u.podcast?.title ?? "Pas encore configuré"}</td>
-                <td className="num">{u.podcast?._count.episodes ?? 0}</td>
+                <td>{u.podcasts.length === 0 ? "Pas encore configuré" : u.podcasts.length === 1 ? u.podcasts[0].title : `${u.podcasts[0].title} (+${u.podcasts.length - 1})`}</td>
+                <td className="num">{u.podcasts.reduce((sum, pc) => sum + pc._count.episodes, 0)}</td>
                 <td className="num">{storage ? formatBytes(storage.byUser.get(u.id)?.bytes ?? 0) : "?"}</td>
                 <td>{formatDate(u.createdAt)}</td>
               </tr>

@@ -46,9 +46,8 @@ export const PLAN_EPISODE_LIMIT: Record<Plan, EpisodeLimit> = {
   LIFETIME: { type: "unlimited" },
 };
 
-// Multi-podcast (Infinity/Lifetime) reste hors scope pour l'instant (un seul
-// podcast par compte dans tout le reste du code, cf. Podcast.userId unique) :
-// seule l'intention est actée ici, à construire plus tard.
+// Multi-podcast (Infinity/Lifetime) : plusieurs podcasts par compte, choisis dans le
+// sélecteur de la barre latérale (cf. lib/podcastScope.ts). Basic : un seul podcast.
 export const PLAN_MULTI_PODCAST: Record<Plan, boolean> = {
   FREE: false,
   BASIC: false,

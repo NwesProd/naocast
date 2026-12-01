@@ -1,3 +1,4 @@
+import { activePodcastId, activePodcastWhere, listPodcasts, setActivePodcast } from "@/lib/podcastScope";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -61,6 +62,36 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
   const locked = (module: ModuleKey, label: string): ToolResult | null =>
     hasModuleAccess(user.plan, module, user.extraModules) ? null : fail(`Le module « ${label} » n'est pas inclus dans ton forfait (${PLAN_LABELS[user.plan]}).`);
 
+  // Plusieurs podcasts par compte (forfaits infinity et lifetime) : tous les outils travaillent sur le podcast actif,
+  // celui affiché dans naocast. Ces deux outils permettent de le voir et d'en changer.
+  server.registerTool(
+    "list_podcasts",
+    {
+      title: "Mes podcasts",
+      description: "Liste les podcasts du compte et indique lequel est actif. Tous les autres outils (épisodes, invités, podcast...) travaillent sur le podcast actif ; change-le avec set_active_podcast.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const [list, activeId] = await Promise.all([listPodcasts(user.userId), activePodcastId(user.userId)]);
+      return json(list.map((p) => ({ id: p.id, title: p.title, active: p.id === activeId })));
+    }
+  );
+
+  server.registerTool(
+    "set_active_podcast",
+    {
+      title: "Changer de podcast actif",
+      description: "Choisit le podcast sur lequel travaillent les autres outils (le même choix que le sélecteur en haut de la barre latérale de naocast). Identifiant à prendre dans list_podcasts.",
+      inputSchema: { podcastId: z.string() },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    async ({ podcastId }) => {
+      const changed = await setActivePodcast(user.userId, podcastId);
+      if (!changed) return fail("Podcast introuvable : prends un identifiant de list_podcasts.");
+      return ok("Podcast actif changé.");
+    }
+  );
+
   server.registerTool(
     "get_podcast",
     {
@@ -69,7 +100,7 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
       annotations: { readOnlyHint: true },
     },
     async () => {
-      const podcast = await prisma.podcast.findUnique({ where: { userId: user.userId } });
+      const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(user.userId) });
       if (!podcast) return fail("Aucun podcast configuré sur ce compte.");
       const files = (podcast.referenceFiles as { key: string; filename: string; text?: string | null }[] | null) ?? [];
       const documents = await Promise.all(
@@ -91,7 +122,7 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
       annotations: { readOnlyHint: true },
     },
     async () => {
-      const podcast = await prisma.podcast.findUnique({ where: { userId: user.userId }, select: { id: true } });
+      const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(user.userId), select: { id: true } });
       if (!podcast) return fail("Aucun podcast configuré sur ce compte.");
       const episodes = await prisma.episode.findMany({
         where: { podcastId: podcast.id },
@@ -288,7 +319,7 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
       annotations: { readOnlyHint: true },
     },
     async () => {
-      const podcast = await prisma.podcast.findUnique({ where: { userId: user.userId }, select: { id: true } });
+      const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(user.userId), select: { id: true } });
       if (!podcast) return fail("Aucun podcast configuré sur ce compte.");
       const guests = await prisma.guest.findMany({ where: { podcastId: podcast.id }, orderBy: { name: "asc" }, include: { episodeGuests: { select: { episodeId: true } } } });
       return json(
@@ -333,7 +364,7 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
     async ({ name, media, socialLinks, tags }) => {
       const lock = locked("invites", "Invités");
       if (lock) return lock;
-      const podcast = await prisma.podcast.findUnique({ where: { userId: user.userId }, select: { id: true } });
+      const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(user.userId), select: { id: true } });
       if (!podcast) return fail("Aucun podcast configuré sur ce compte.");
       const existing = await prisma.guest.findFirst({ where: { podcastId: podcast.id, name: { equals: name.trim(), mode: "insensitive" } } });
       if (existing) return ok(`Cet invité existe déjà dans le pool (id ${existing.id}), rien n'a été créé.`);
@@ -738,7 +769,7 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
     }
   );
 
-  const ownPodcastId = async () => (await prisma.podcast.findUnique({ where: { userId: user.userId }, select: { id: true } }))?.id ?? null;
+  const ownPodcastId = async () => (await prisma.podcast.findFirst({ where: await activePodcastWhere(user.userId), select: { id: true } }))?.id ?? null;
 
   server.registerTool(
     "list_checklist",

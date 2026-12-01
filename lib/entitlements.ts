@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { prisma } from "@/lib/db";
 import { PLAN_EPISODE_LIMIT, PLAN_LABELS, hasModuleAccess, type ModuleKey } from "@/lib/plan";
 import type { Plan } from "@/app/generated/prisma/client";
@@ -34,7 +35,7 @@ export interface EpisodeUsage {
 export async function getEpisodeUsage(userId: string): Promise<EpisodeUsage> {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { plan: true } });
   const limit = PLAN_EPISODE_LIMIT[user.plan];
-  const podcast = await prisma.podcast.findUnique({ where: { userId }, select: { id: true } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId), select: { id: true } });
 
   if (limit.type === "unlimited" || !podcast) {
     return { plan: user.plan, planLabel: PLAN_LABELS[user.plan], used: 0, limit: null, periodLabel: "illimité" };

@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
@@ -30,7 +31,7 @@ export default async function PodcastPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const podcast = await prisma.podcast.findUnique({ where: { userId: session.user.id } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(session.user.id) });
 
   const existingGraphisme = podcast
     ? {

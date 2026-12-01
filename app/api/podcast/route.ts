@@ -1,3 +1,4 @@
+import { activePodcastWhere } from "@/lib/podcastScope";
 import { guardStorage } from "@/lib/storageQuota";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
@@ -19,7 +20,7 @@ import path from "path";
 // (incrusté à chaque rendu, cf. lib/pipeline/render.ts).
 export async function GET() {
   const userId = await requireUserId();
-  const podcast = await prisma.podcast.findUnique({ where: { userId } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
   return NextResponse.json(podcast);
 }
 
@@ -119,7 +120,7 @@ export async function POST(req: Request) {
     // première configuration (pas encore de podcast, donc pas encore de
     // titre choisi ailleurs).
     const title = (fields.title || "").trim();
-    const existingPodcast = await prisma.podcast.findUnique({ where: { userId } });
+    const existingPodcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId) });
     if (!existingPodcast && !title) {
       return NextResponse.json({ error: "Configurez d'abord le titre du podcast dans l'onglet ADN." }, { status: 400 });
     }
@@ -148,11 +149,9 @@ export async function POST(req: Request) {
     if (keys.intro && !previewKeys.intro) data.introPreviewKey = null;
     if (keys.outro && !previewKeys.outro) data.outroPreviewKey = null;
 
-    const podcast = await prisma.podcast.upsert({
-      where: { userId },
-      update: data,
-      create: { userId, title, ...data },
-    });
+    const podcast = existingPodcast
+      ? await prisma.podcast.update({ where: { id: existingPodcast.id }, data })
+      : await prisma.podcast.create({ data: { userId, title, ...data } });
 
     // Les fichiers remplacés (ancienne pochette, ancien logo, anciens
     // génériques et leurs aperçus) ne servent plus à rien : on les supprime du
@@ -175,7 +174,7 @@ export async function POST(req: Request) {
 // qu'ils référencent, supprimés ici d'abord pour ne rien laisser d'orphelin.
 export async function DELETE() {
   const userId = await requireUserId();
-  const podcast = await prisma.podcast.findUnique({ where: { userId }, include: { episodes: { select: { id: true } }, mediaAssets: { select: { key: true } } } });
+  const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(userId), include: { episodes: { select: { id: true } }, mediaAssets: { select: { key: true } } } });
   if (podcast) {
     for (const episode of podcast.episodes) await deleteEpisodeStorage(episode.id);
     await deletePodcastFiles(podcast);
