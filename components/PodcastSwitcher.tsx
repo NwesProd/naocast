@@ -115,12 +115,12 @@ export function PodcastSwitcher({
         aria-haspopup="menu"
         aria-expanded={open}
         title={active.title}
-        className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-semibold ${
+        className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm font-semibold ${
           onSettingsPage ? "bg-primary-button text-white" : "text-peach-ink hover:bg-white/40"
         }`}
       >
         <Cover podcast={active} />
-        <span className="flex-1 truncate">{active.title}</span>
+        <span className="line-clamp-2 flex-1 break-words leading-tight">{active.title}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" className={`shrink-0 transition ${open ? "rotate-180" : ""}`}>
           <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -139,7 +139,7 @@ export function PodcastSwitcher({
               className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-ink hover:bg-[#FAF8F5] disabled:opacity-50"
             >
               <Cover podcast={p} />
-              <span className="flex-1 truncate font-medium">{p.title}</span>
+              <span className="line-clamp-2 flex-1 break-words font-medium leading-tight">{p.title}</span>
               {p.id === activeId && (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-label="Podcast affiché" className="shrink-0 text-accent-teal">
                   <path d="M5 13l4 4L19 7" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
