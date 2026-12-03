@@ -281,7 +281,7 @@ export function TournageClient({
             {current ? (
               <>
                 <div
-                  className="text-[28px] leading-relaxed text-ink [&_h1]:mb-3 [&_h1]:text-[1.4em] [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:text-[1.25em] [&_h2]:font-bold [&_p]:my-3 [&_strong]:font-bold [&_em]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-8 [&_ol]:list-decimal [&_ol]:pl-8"
+                  className="text-[28px] leading-relaxed text-ink [&_h1]:mb-3 [&_h1]:text-[1.4em] [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:text-[1.25em] [&_h2]:font-bold [&_h3]:mb-3 [&_h3]:text-[1.1em] [&_h3]:font-bold [&_p]:my-3 [&_strong]:font-bold [&_em]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-8 [&_ol]:list-decimal [&_ol]:pl-8"
                   dangerouslySetInnerHTML={{ __html: current.html }}
                 />
                 <div className="mt-6 flex items-center gap-3">

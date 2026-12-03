@@ -20,7 +20,7 @@ function inlineToHtml(line: string): string {
     .replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, "$1<em>$2</em>");
 }
 
-// Texte brut / Markdown (# titre, ## sous-titre, **gras**, *italique*, <u>souligné</u>) vers HTML.
+// Texte brut / Markdown (# titre, ## sous-titre, ### intertitre, **gras**, *italique*, <u>souligné</u>) vers HTML.
 // Un script déjà en HTML est renvoyé tel quel.
 export function scriptToHtml(stored: string): string {
   if (!stored.trim()) return "";
@@ -34,7 +34,7 @@ export function scriptToHtml(stored: string): string {
   };
   for (const raw of stored.replace(/\r\n/g, "\n").split("\n")) {
     const line = raw.trimEnd();
-    const heading = /^(#{1,2})\s+(.*)$/.exec(line);
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     if (heading) {
       flush();
       const level = heading[1].length;
@@ -67,6 +67,7 @@ export function scriptToPlainText(stored: string | null): string {
   const text = stored
     .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, "\n\n# $1\n\n")
     .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, "\n\n## $1\n\n")
+    .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, "\n\n### $1\n\n")
     .replace(/<(strong|b)>([\s\S]*?)<\/\1>/gi, "**$2**")
     .replace(/<(em|i)>([\s\S]*?)<\/\1>/gi, "*$2*")
     .replace(/<li[^>]*>/gi, "\n- ")

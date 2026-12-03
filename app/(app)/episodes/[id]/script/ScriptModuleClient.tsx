@@ -210,7 +210,7 @@ export function ScriptModuleClient({
         </div>
 
         <div
-          className={`mx-auto px-5 py-4 text-ink ${fullscreen ? "max-w-3xl py-8" : ""} [&_.ProseMirror]:outline-none [&_.ProseMirror]:min-h-[320px] [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-[1.6em] [&_h1]:font-bold [&_h1]:leading-tight [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:text-[1.3em] [&_h2]:font-bold [&_h2]:leading-tight [&_p]:my-2 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_strong]:font-bold [&_em]:italic [&_u]:underline`}
+          className={`mx-auto px-5 py-4 text-ink ${fullscreen ? "max-w-3xl py-8" : ""} [&_.ProseMirror]:outline-none [&_.ProseMirror]:min-h-[320px] [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-[1.6em] [&_h1]:font-bold [&_h1]:leading-tight [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:text-[1.3em] [&_h2]:font-bold [&_h2]:leading-tight [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:text-[1.1em] [&_h3]:font-bold [&_h3]:leading-tight [&_p]:my-2 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_strong]:font-bold [&_em]:italic [&_u]:underline`}
           style={{ fontSize: fullscreen ? fsSize : 15 }}
         >
           <EditorContent editor={editor} />
