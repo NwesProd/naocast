@@ -14,6 +14,7 @@ import { HoverTip } from "@/components/HoverTip";
 import { viewsAtDaysAfter, viewsGainedSince } from "@/lib/diffusionStats";
 import { Checklist, PlanStrip, type ChecklistStep } from "./OnboardingSections";
 import { FeedbackBanner } from "./FeedbackBanner";
+import { playsByApp } from "@/lib/audioStats";
 
 // Tableau de bord du podcast (rythme de publication, dernier épisode,
 // prochaine sortie), accessible via "Mon podcast" dans la sidebar. Distinct de
@@ -217,6 +218,9 @@ export default async function PodcastDashboardPage() {
     const annexAt30 = [...(annexByEpisode.get(ep.id)?.values() ?? [])].reduce((sum, series) => sum + (viewsAtDaysAfter(series, ep.releaseDate!, 30, today) ?? 0), 0);
     if (!best30 || at30 > best30.views) best30 = card(ep, at30, at30 + annexAt30, null);
   }
+
+  const appPlays = hosted && podcast ? await playsByApp(podcast.id) : [];
+  const appPlaysTotal = appPlays.reduce((sum, a) => sum + a.plays, 0);
 
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
@@ -454,6 +458,27 @@ export default async function PodcastDashboardPage() {
         />
         <BestEpisodeCard title="Ton épisode le plus performant all time" empty="Aucune statistique YouTube pour le moment." best={bestAllTime} />
       </div>
+
+      {hosted && appPlaysTotal > 0 && (
+        <div className="rounded-xl bg-mint p-6">
+          <p className="text-sm text-mint-muted">Écoutes par application</p>
+          <p className="mb-4 text-xs text-mint-muted">Depuis que ton podcast est hébergé par naocast. Spotify télécharge chaque épisode une fois pour tous ses auditeurs : son chiffre exact est dans Spotify for Creators.</p>
+          <ul className="space-y-2">
+            {appPlays.map((a) => {
+              const pct = Math.round((a.plays / appPlaysTotal) * 100);
+              return (
+                <li key={a.app} className="flex items-center gap-3 text-sm text-mint-ink">
+                  <span className="w-44 shrink-0 truncate">{a.app}</span>
+                  <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/60">
+                    <span className="block h-full rounded-full bg-mint-ink" style={{ width: `${Math.max(pct, 2)}%` }} />
+                  </span>
+                  <span className="w-24 shrink-0 text-right font-semibold">{a.plays.toLocaleString("fr-FR")} · {pct} %</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </main>
   );
 }

@@ -10,6 +10,9 @@ import { randomUUID } from "crypto";
 import { registerFinalVideo } from "@/lib/finalDelivery";
 import { optimizeCover } from "@/lib/image";
 import { assertStorageAvailable, StorageQuotaError } from "@/lib/storageQuota";
+import { assertCanCreateEpisode, PlanLimitError } from "@/lib/entitlements";
+import { missingHostingFields } from "@/lib/rss";
+import sharp from "sharp";
 import { formatShootTime } from "@/lib/shootMarkers";
 import { scriptToHtml, scriptToPlainText } from "@/lib/scriptText";
 import { extractDocumentText } from "@/lib/documentText";
@@ -19,8 +22,10 @@ import { Prisma, type Plan } from "@/app/generated/prisma/client";
 // Serveur MCP "Connecteur Claude" : permet à un podcasteur de brancher son Claude
 // sur son compte naocast (clé personnelle, cf. lib/apiTokens.ts). Chaque outil est
 // lié à l'utilisateur authentifié et ne voit que SES épisodes, jamais ceux d'un
-// autre compte. Les écritures sont volontairement limitées (script, messages aux
-// invités, mots clés) : ni suppression, ni validation, ni lancement de traitement.
+// autre compte. Les écritures sont volontairement limitées (script, invités, mots clés,
+// description, fichiers, création d'épisode, publication audio) : ni suppression, ni validation
+// du montage, ni lancement de traitement. La publication audio rend l'épisode public : Claude doit
+// demander l'accord de l'utilisateur avant (cf. schedule_episode_audio).
 
 export interface McpUser {
   userId: string;
@@ -106,11 +111,16 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
       const documents = await Promise.all(
         files.map(async (f) => ({
           filename: f.filename,
-          // Documents ajoutés avant l'extraction à l'envoi : le texte est lu à la demande.
-          text: f.text !== undefined ? f.text : await getObjectBuffer(f.key).then((b) => extractDocumentText(b, f.filename)).catch(() => null),
+          // Texte absent ou vide (document ajouté avant l'extraction, ou extraction ratée à l'envoi) : on le relit à la demande.
+          text: f.text || (await getObjectBuffer(f.key).then((b) => extractDocumentText(b, f.filename)).catch(() => null)),
         }))
       );
-      return json({ title: podcast.title, dna: podcast.dna, bible: scriptToPlainText(podcast.bible), documents });
+      return json({
+        title: podcast.title,
+        dna: podcast.dna,
+        bible: scriptToPlainText(podcast.bible),
+        documents: documents.map((d) => (d.text ? d : { ...d, note: "Texte illisible (PDF scanné ou protégé, fichier abîmé) : demande à l'utilisateur de le coller dans la bible ou de fournir une version texte." })),
+      });
     }
   );
 
@@ -142,6 +152,38 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
           hasTranscript: e._count.transcriptSegments > 0,
         }))
       );
+    }
+  );
+
+  server.registerTool(
+    "create_episode",
+    {
+      title: "Créer un épisode",
+      description:
+        "Crée un nouvel épisode (brouillon) dans le podcast actif. Tout est optionnel : titre, saison, numéro et date de sortie (AAAA-MM-JJ) se complètent ensuite dans naocast. Renvoie l'identifiant de l'épisode pour les autres outils. Refusé si le forfait limite le nombre d'épisodes et qu'il est atteint.",
+      inputSchema: {
+        title: z.string().trim().max(300).optional(),
+        season: z.number().int().positive().optional(),
+        episodeNumber: z.number().int().positive().optional(),
+        releaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("AAAA-MM-JJ"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    },
+    async ({ title, season, episodeNumber, releaseDate }) => {
+      const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(user.userId) });
+      if (!podcast) return fail("Aucun podcast configuré sur ce compte.");
+      try {
+        await assertCanCreateEpisode(user.userId);
+      } catch (err) {
+        if (err instanceof PlanLimitError) return fail(err.message);
+        throw err;
+      }
+      const date = releaseDate ? new Date(`${releaseDate}T00:00:00Z`) : undefined;
+      if (date && Number.isNaN(date.getTime())) return fail("Date de sortie invalide : AAAA-MM-JJ.");
+      const episode = await prisma.episode.create({
+        data: { podcastId: podcast.id, ...(title ? { title } : {}), ...(season ? { season } : {}), ...(episodeNumber ? { episodeNumber } : {}), ...(date ? { releaseDate: date } : {}) },
+      });
+      return json({ id: episode.id, podcast: podcast.title, title: episode.title, season: episode.season, episodeNumber: episode.episodeNumber, releaseDate: releaseDate ?? null });
     }
   );
 
@@ -581,6 +623,56 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
     }
   );
 
+  server.registerTool(
+    "schedule_episode_audio",
+    {
+      title: "Publier ou programmer l'audio de l'épisode",
+      description:
+        "Gère la publication de l'audio dans le flux RSS (donc sur Spotify, Apple Podcasts, Deezer). action : publish_now (publie tout de suite), schedule (programme à publishAt, date et heure avec fuseau, par exemple 2026-12-22T07:30:00+01:00) ou unpublish (retire du flux). Sans action, seul le titre audio change. title : titre affiché dans les applications d'écoute (vide = titre de l'épisode). ATTENTION : publish_now et schedule rendent l'épisode public. Demande toujours l'accord explicite de l'utilisateur, avec la date et l'heure, avant de les appeler. Prérequis : audio final prêt (Montage validé), hébergement choisi et informations du podcast complètes ; sinon l'outil dit ce qui manque.",
+      inputSchema: {
+        episodeId: z.string(),
+        action: z.enum(["publish_now", "schedule", "unpublish"]).optional(),
+        publishAt: z.string().datetime({ offset: true }).optional().describe("Requis avec schedule, ex. 2026-12-22T07:30:00+01:00"),
+        title: z.string().max(300).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    async ({ episodeId, action, publishAt, title }) => {
+      const lock = locked("diffusion", "Diffusion");
+      if (lock) return lock;
+      const episode = await ownedEpisode(user.userId, episodeId);
+      if (!episode) return fail("Épisode introuvable.");
+      if (action === "schedule" && !publishAt) return fail("Donne la date et l'heure de publication (publishAt).");
+      if (action !== "schedule" && publishAt) return fail("publishAt ne s'utilise qu'avec action = schedule.");
+      if (action === "schedule" && new Date(publishAt!).getTime() <= Date.now()) return fail("La date de publication est dans le passé : utilise publish_now pour publier tout de suite.");
+
+      if (action === "publish_now" || action === "schedule") {
+        const audio = await prisma.exportAsset.findFirst({ where: { episodeId, type: "AUDIO" } });
+        if (!audio) return fail("L'audio n'est pas encore prêt : l'épisode final doit être déposé et validé dans Montage.");
+        const podcast = await prisma.podcast.findUnique({ where: { id: episode.podcastId } });
+        if (!podcast?.hostingMode) return fail("Le podcast n'est pas encore hébergé par naocast : l'utilisateur doit choisir l'hébergement audio dans Mon podcast.");
+        const missing = missingHostingFields(podcast);
+        if (missing.length) return fail(`Informations du podcast à compléter avant la publication : ${missing.join(", ")}.`);
+      }
+
+      const alreadyLive = episode.audioPublishedAt && episode.audioPublishedAt <= new Date() ? episode.audioPublishedAt : null;
+      const updated = await prisma.episode.update({
+        where: { id: episodeId },
+        data: {
+          ...(title !== undefined ? { audioTitle: title.trim() || null } : {}),
+          ...(action === "schedule" ? { audioPublishedAt: new Date(publishAt!) } : {}),
+          ...(action === "publish_now" ? { audioPublishedAt: alreadyLive ?? new Date() } : {}),
+          ...(action === "unpublish" ? { audioPublishedAt: null } : {}),
+        },
+      });
+      return json({
+        audioTitle: updated.audioTitle,
+        audioPublishedAt: updated.audioPublishedAt?.toISOString() ?? null,
+        state: !updated.audioPublishedAt ? "non publié" : updated.audioPublishedAt <= new Date() ? "publié dans le flux" : "programmé",
+      });
+    }
+  );
+
   // Module Miniature : miniature vidéo 16/9 (lecture) et pochette audio carrée (dépôt, mêmes règles que l'écran naocast).
   async function modifiedAt(key: string | null | undefined): Promise<string | null> {
     if (!key) return null;
@@ -675,6 +767,78 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
       await deleteObject(key).catch(() => {});
       if (previous) await deleteObject(previous).catch(() => {});
       return ok("Pochette audio enregistrée.");
+    }
+  );
+
+  server.registerTool(
+    "upload_episode_thumbnail",
+    {
+      title: "Préparer le dépôt de la miniature vidéo",
+      description:
+        "Étape 1 du dépôt de la miniature vidéo 16/9 de l'épisode (celle de YouTube, pas la pochette audio carrée) : renvoie une URL d'envoi (méthode PUT, corps = le fichier image JPG, PNG ou WebP, en-tête Content-Type identique à contentType) et une clé. Envoie le fichier (par exemple curl -T fichier -H 'Content-Type: …' URL), puis appelle complete_episode_thumbnail avec la clé. Remplace la miniature actuelle.",
+      inputSchema: {
+        episodeId: z.string(),
+        filename: z.string().min(1).max(300),
+        contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    },
+    async ({ episodeId, filename, contentType }) => {
+      const lock = locked("miniature", "Miniature");
+      if (lock) return lock;
+      const episode = await ownedEpisode(user.userId, episodeId);
+      if (!episode) return fail("Épisode introuvable.");
+      if (storageMode !== "s3") return fail("Le dépôt par le connecteur n'est pas disponible dans cet environnement.");
+      if (!COVER_TYPES.includes(contentType)) return fail("Format non pris en charge : image JPG, PNG ou WebP.");
+      try {
+        await assertStorageAvailable(user.userId);
+      } catch (err) {
+        if (err instanceof StorageQuotaError) return fail(err.message);
+        throw err;
+      }
+      const key = `episodes/${episodeId}/miniature/thumb-upload-${randomUUID()}-${filename.replace(/[^\w.\-]+/g, "_")}`;
+      return json({ key, uploadUrl: await getSignedUploadUrl(key, contentType), method: "PUT", contentType, expiresInSeconds: 3600 });
+    }
+  );
+
+  server.registerTool(
+    "complete_episode_thumbnail",
+    {
+      title: "Terminer le dépôt de la miniature vidéo",
+      description:
+        "Étape 2 : à appeler une fois l'image envoyée avec l'URL de upload_episode_thumbnail. Enregistre le fichier comme miniature vidéo de l'épisode et remplace la précédente. Si l'image n'est pas au format 16/9, le fichier est gardé et un avertissement est renvoyé.",
+      inputSchema: { episodeId: z.string(), key: z.string() },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    },
+    async ({ episodeId, key }) => {
+      const lock = locked("miniature", "Miniature");
+      if (lock) return lock;
+      const episode = await ownedEpisode(user.userId, episodeId);
+      if (!episode) return fail("Épisode introuvable.");
+      if (!key.startsWith(`episodes/${episodeId}/miniature/thumb-upload-`)) return fail("Clé de fichier invalide.");
+      if (!(await listAllObjects(key)).some((o) => o.key === key)) return fail("Fichier introuvable : envoie-le d'abord avec l'URL fournie.");
+      const raw = await getObjectBuffer(key);
+      let width = 0;
+      let height = 0;
+      try {
+        const meta = await sharp(raw).metadata();
+        width = meta.width ?? 0;
+        height = meta.height ?? 0;
+      } catch {
+        await deleteObject(key).catch(() => {});
+        return fail("Image illisible : envoie un fichier JPG, PNG ou WebP valide.");
+      }
+      const mime = key.toLowerCase().endsWith(".png") ? "image/png" : key.toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg";
+      const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+      const finalKey = `episodes/${episodeId}/miniature/${randomUUID()}-thumbnail.${ext}`;
+      await putObject(finalKey, raw, mime);
+      const previous = episode.thumbnailKey;
+      await prisma.episode.update({ where: { id: episodeId }, data: { thumbnailKey: finalKey } });
+      await deleteObject(key).catch(() => {});
+      if (previous) await deleteObject(previous).catch(() => {});
+      const ratio = height ? width / height : 0;
+      const warning = ratio < 1.7 || ratio > 1.85 ? ` Attention : l'image fait ${width} x ${height}, pas du 16/9 (1920 x 1080 conseillé) : YouTube risque de la recadrer.` : "";
+      return ok(`Miniature vidéo enregistrée (${width} x ${height}).${warning}`);
     }
   );
 
