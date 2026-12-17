@@ -68,7 +68,8 @@ export default auth((req) => {
     return res;
   }
 
-  if (!req.auth && !PUBLIC_PATHS.includes(pathname)) {
+  // /depot/<jeton> : page de dépôt du monteur (lien privé reçu par email), sans compte naocast.
+  if (!req.auth && !PUBLIC_PATHS.includes(pathname) && !pathname.startsWith("/depot/")) {
     // Origine de la requête et non nextUrl.origin (recalculé à partir de NEXTAUTH_URL) : sur le
     // domaine embarqué, la connexion doit rester dans le cadre.
     const loginUrl = new URL("/login", onEmbedHost ? `${proto}://${requestHost}` : req.nextUrl.origin);

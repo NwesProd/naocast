@@ -468,6 +468,8 @@ model Episode {
   episodeGuests      EpisodeGuest[]
   cutSuggestions     CutSuggestion[]
   editingRequests    EditingRequest[]
+  editorLinks        EditorLink[]
+  editorDeliveries   EditorDelivery[]
 }
 
 // Rattachement d'un invité (du pool du podcast, cf. Guest) à un épisode
@@ -892,4 +894,63 @@ model ChecklistItem {
   createdAt DateTime @default(now())
 
   @@index([podcastId, createdAt])
+}
+
+// Lien privé envoyé par email au monteur personnel de l'utilisateur (« Mon monteur ») : il lui permet de déposer
+// le montage sur cet épisode sans compte naocast. Le jeton public est signé (cf. lib/editorLink.ts), rien de secret
+// n'est stocké ici.
+model EditorLink {
+  id          String    @id @default(cuid())
+  episodeId   String
+  episode     Episode   @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  editorEmail String
+  notes       String?
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  deliveries EditorDelivery[]
+
+  @@index([episodeId])
+}
+
+enum EditorDeliveryStatus {
+  PENDING_REVIEW // déposé, en attente de relecture par le podcasteur
+  CHANGES_REQUESTED // le podcasteur a renvoyé des commentaires : le monteur peut déposer une nouvelle version
+  ACCEPTED // montage validé par le podcasteur
+}
+
+// Une version du montage déposée par le monteur (V1, V2...). Un nouveau dépôt n'est possible qu'après un renvoi de
+// commentaires (CHANGES_REQUESTED).
+model EditorDelivery {
+  id         String               @id @default(cuid())
+  episodeId  String
+  episode    Episode              @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  linkId     String
+  link       EditorLink           @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  number     Int
+  storageKey String
+  filename   String
+  // « Note pour le podcasteur » écrite par le monteur au dépôt.
+  note       String?
+  status     EditorDeliveryStatus @default(PENDING_REVIEW)
+  createdAt  DateTime             @default(now())
+  reviewedAt DateTime?
+
+  comments ReviewComment[]
+
+  @@unique([episodeId, number])
+  @@index([episodeId, createdAt])
+}
+
+// Commentaire du podcasteur sur une version, à un instant précis de la vidéo (renvoyé au monteur).
+model ReviewComment {
+  id         String         @id @default(cuid())
+  deliveryId String
+  delivery   EditorDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  atMs       Int
+  text       String
+  createdAt  DateTime       @default(now())
+
+  @@index([deliveryId, atMs])
 }

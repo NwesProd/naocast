@@ -44,6 +44,11 @@ export function uploadFinalDirect(episodeId: string, file: File, onProgress: (by
   return uploadDirect(`/api/episodes/${episodeId}/final`, {}, {}, file, onProgress);
 }
 
+// Dépôt du montage par le monteur via son lien privé, cf. app/api/depot/[token]/route.ts (sans compte naocast).
+export function uploadDepositDirect(token: string, file: File, note: string, onProgress: (bytesSent: number) => void): Promise<"done" | null> {
+  return uploadDirect(`/api/depot/${encodeURIComponent(token)}`, {}, { filename: file.name, note }, file, onProgress);
+}
+
 async function uploadDirect(
   base: string,
   initExtra: Record<string, unknown>,

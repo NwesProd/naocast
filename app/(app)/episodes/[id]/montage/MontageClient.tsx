@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { EPISODE_UPDATED_EVENT } from "@/components/SidebarNav";
 import { uploadFinalDirect, uploadRushDirect } from "@/lib/directUpload";
 import { EPISODE_EDITING_PRICE_LABEL } from "./prices";
+import { ReviewPanel, type ReviewData } from "./ReviewPanel";
 
 type Choice = "NEED_EDITOR" | "HAS_EDITOR_SEND" | "CLAUDE";
 
@@ -71,6 +72,7 @@ export function MontageClient({
   rushes,
   video,
   audio,
+  review,
 }: {
   episodeId: string;
   status: string;
@@ -82,6 +84,7 @@ export function MontageClient({
   rushes: Rush[];
   video: FinalFile | null;
   audio: FinalFile | null; // extrait de la vidéo finale
+  review: ReviewData | null; // version déposée par le monteur, relue ici
 }) {
   const router = useRouter();
   const validated = status === "EXPORTED";
@@ -103,6 +106,7 @@ export function MontageClient({
   const [uploading, setUploading] = useState<string | null>(null); // "rush" | "video"
   const [uploadPercent, setUploadPercent] = useState(0);
   const confirmedPayment = useRef(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   // Retour de Stripe Checkout : vérifie le paiement auprès du serveur, puis recharge la page.
   useEffect(() => {
@@ -337,7 +341,11 @@ export function MontageClient({
 
               {choice === "NEED_EDITOR" &&
                 (editorSent ? (
-                  <p className="rounded-md bg-mint p-3 text-sm text-mint-ink">{editingPaid ? "Demande envoyée et payée : l'équipe s'occupe du montage. Tu pourras déposer le résultat ci-dessous." : "Demande envoyée."}</p>
+                  <p className="rounded-md bg-mint p-3 text-sm text-mint-ink">
+                    {editingPaid
+                      ? "Demande envoyée et payée : l'équipe s'occupe du montage et dépose le résultat directement ici. Tu es prévenu par e-mail dès que c'est fait : tu pourras alors le visionner, le commenter au timecode et le valider. Tu peux aussi déposer toi-même la vidéo finale ci-dessous."
+                      : "Demande envoyée."}
+                  </p>
                 ) : (
                   <div className="space-y-2">
                     <label className="block text-sm font-medium text-ink">Tes consignes pour le monteur</label>
@@ -345,12 +353,15 @@ export function MontageClient({
                     <button type="button" onClick={sendToNaocastEditor} disabled={busy} className={primaryBtn}>
                       {busy ? "Redirection vers le paiement..." : "Envoyer au monteur naocast"}
                     </button>
+                    <p className="text-xs text-text-muted">Une fois le paiement fait, l&apos;équipe dépose son montage ici et tu es prévenu par e-mail. Tu pourras aussi déposer toi-même la vidéo finale.</p>
                   </div>
                 ))}
 
               {choice === "HAS_EDITOR_SEND" &&
                 (editorSent ? (
-                  <p className="rounded-md bg-mint p-3 text-sm text-mint-ink">Envoyé à {ownEditorEmail}. Dès que ton monteur te rend l&apos;épisode, dépose-le ci-dessous.</p>
+                  <p className="rounded-md bg-mint p-3 text-sm text-mint-ink">
+                    Envoyé à {ownEditorEmail}. Il reçoit un lien privé pour déposer son montage directement ici : tu es prévenu par e-mail dès qu&apos;il l&apos;a fait, et tu pourras alors le visionner, le commenter au timecode et le valider. Tu peux aussi déposer toi-même la vidéo finale ci-dessous.
+                  </p>
                 ) : (
                   <div className="space-y-2">
                     <label className="block text-sm font-medium text-ink">Email de ton monteur</label>
@@ -360,6 +371,7 @@ export function MontageClient({
                     <button type="button" onClick={sendToOwnEditor} disabled={busy || !email.trim()} className={primaryBtn}>
                       {busy ? "Envoi..." : "Envoyer à mon monteur"}
                     </button>
+                    <p className="text-xs text-text-muted">Ton monteur reçoit un lien privé pour déposer son montage ici, et tu es prévenu par e-mail. Tu pourras aussi déposer toi-même la vidéo finale.</p>
                   </div>
                 ))}
             </section>
@@ -377,7 +389,11 @@ export function MontageClient({
             <p className="text-sm text-[#8A2E1F]">Le traitement du fichier a échoué. Dépose-le de nouveau.</p>
           ) : null}
           <p className="text-sm text-text-muted">
-            {video ? "Tu peux remplacer la vidéo déposée." : "Dès que le montage est fini, dépose ici la vidéo finale : naocast en extrait l'audio, que tu pourras télécharger aussi."}
+            {video
+              ? "Tu peux remplacer la vidéo déposée."
+              : editorSent
+                ? "Ton monteur dépose son montage de son côté et tu es prévenu par e-mail. Tu peux aussi déposer toi-même la vidéo finale ici : naocast en extrait l'audio, que tu pourras télécharger aussi."
+                : "Dès que le montage est fini, dépose ici la vidéo finale : naocast en extrait l'audio, que tu pourras télécharger aussi."}
           </p>
           <label className={`${pillBtn} inline-block cursor-pointer`}>
             {uploading === "video" ? `Envoi... ${uploadPercent}%` : video ? "Remplacer la vidéo" : "Déposer la vidéo finale"}
@@ -391,7 +407,8 @@ export function MontageClient({
         <section className="space-y-4 rounded-xl border border-border bg-white p-5">
           <h2 className="text-sm font-semibold text-ink">{archived ? "Vidéo finale validée" : validated ? "Épisode validé" : "À relire avant validation"}</h2>
           {archived && <p className="text-sm text-text-muted">Archivée : la vidéo a été supprimée pour libérer de l&apos;espace, seul l&apos;audio est conservé sur naocast.</p>}
-          {video && <video src={video.url} controls className="w-full max-h-[480px] rounded-md border border-border bg-black" />}
+          {video && <video ref={videoRef} src={video.url} controls className="w-full max-h-[480px] rounded-md border border-border bg-black" />}
+          {review && video && <ReviewPanel episodeId={episodeId} review={review} validated={validated} videoRef={videoRef} />}
 
           {validated ? (
             <div className="flex flex-wrap items-center gap-2">

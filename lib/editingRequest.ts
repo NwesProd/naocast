@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { prisma } from "@/lib/db";
 import { appUrl, sendEmail } from "@/lib/email";
 import { formatShootTime } from "@/lib/shootMarkers";
+import { createEditorLink, depositBlockHtml } from "@/lib/editorLink";
 
 // Demande de montage par un monteur naocast. (tunnel "J'ai besoin d'un monteur",
 // étape "Envoi") : l'utilisateur ajoute ses remarques, paie via Stripe Checkout,
@@ -169,7 +170,9 @@ export async function finalizeEditingRequest(requestId: string, session: Stripe.
       logo: "",
       shootMarkers: [],
     });
-    await sendEmail({ to: EDITING_REQUEST_EMAIL, subject, html });
+    // Lien privé de dépôt : l'équipe y dépose le montage, le podcasteur est prévenu et peut le commenter.
+    const link = request.episodeId ? await createEditorLink(request.episodeId, EDITING_REQUEST_EMAIL, request.notes ?? undefined) : null;
+    await sendEmail({ to: EDITING_REQUEST_EMAIL, subject, html: link ? `${html}${depositBlockHtml(link.id)}` : html });
   } catch (err) {
     // Email non parti : on libère la réservation pour qu'un prochain passage réessaie.
     await prisma.editingRequest.update({ where: { id: requestId }, data: { emailSentAt: null } });

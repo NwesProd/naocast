@@ -18,6 +18,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (!hasFinal) return NextResponse.json({ error: "Aucun fichier final déposé." }, { status: 409 });
 
   await prisma.episode.update({ where: { id: episodeId }, data: { status: "EXPORTED" } });
+  // Montage déposé par le monteur : la dernière version est acceptée, le dépôt se referme.
+  const latest = await prisma.editorDelivery.findFirst({ where: { episodeId }, orderBy: { number: "desc" } });
+  if (latest && latest.status !== "ACCEPTED") await prisma.editorDelivery.update({ where: { id: latest.id }, data: { status: "ACCEPTED", reviewedAt: new Date() } });
   await cleanupExportedEpisodeFiles(episodeId).catch((err) => console.warn(`[validate] nettoyage échoué pour ${episodeId}:`, err));
   return NextResponse.json({ ok: true });
 }
@@ -29,5 +32,8 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const episode = await requireOwnedEpisode(userId, episodeId);
   if (episode.status !== "EXPORTED") return NextResponse.json({ error: "Le montage n'est pas validé." }, { status: 409 });
   await prisma.episode.update({ where: { id: episodeId }, data: { status: "READY_FOR_REVIEW" } });
+  // Validation retirée : la version acceptée redevient « à relire » (commentaires possibles de nouveau).
+  const latest = await prisma.editorDelivery.findFirst({ where: { episodeId }, orderBy: { number: "desc" } });
+  if (latest?.status === "ACCEPTED") await prisma.editorDelivery.update({ where: { id: latest.id }, data: { status: "PENDING_REVIEW", reviewedAt: null } });
   return NextResponse.json({ ok: true });
 }

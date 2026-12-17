@@ -53,6 +53,24 @@ export default async function MontagePage({
     return { url: await getSignedDownloadUrl(asset.storageKey), downloadUrl: await getSignedDownloadUrl(asset.storageKey, 3600, name) };
   };
 
+  // Version déposée par le monteur et actuellement en place comme vidéo finale : c'est celle que le podcasteur relit et commente.
+  const latestDelivery = await prisma.editorDelivery.findFirst({
+    where: { episodeId: id },
+    orderBy: { number: "desc" },
+    include: { comments: { orderBy: { atMs: "asc" } }, link: { select: { editorEmail: true } } },
+  });
+  const review =
+    latestDelivery && video && latestDelivery.storageKey === video.storageKey
+      ? {
+          number: latestDelivery.number,
+          status: latestDelivery.status,
+          note: latestDelivery.note,
+          editorEmail: latestDelivery.link.editorEmail,
+          reviewedAt: latestDelivery.reviewedAt ? latestDelivery.reviewedAt.toISOString() : null,
+          comments: latestDelivery.comments.map((c) => ({ id: c.id, atMs: c.atMs, text: c.text })),
+        }
+      : null;
+
   return (
     <main className="p-8 w-full">
       <MontageClient
@@ -72,6 +90,7 @@ export default async function MontagePage({
         }))}
         video={await fileInfo(video, "video", ".mp4")}
         audio={await fileInfo(audio, "audio", ".mp3")}
+        review={review}
       />
     </main>
   );

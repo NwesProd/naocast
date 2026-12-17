@@ -6,6 +6,7 @@ import { sendEpisodeToOwnEditor } from "@/lib/email";
 import { escapeHtml } from "@/lib/editingRequest";
 import { formatShootTime } from "@/lib/shootMarkers";
 import { getSignedDownloadUrl } from "@/lib/storage";
+import { createEditorLink, depositBlockHtml } from "@/lib/editorLink";
 
 // Module Montage → « Mon monteur » : envoie par email au monteur personnel de l'utilisateur les
 // liens de téléchargement des rushs et des médias du podcast (valables 7 jours). Aucune
@@ -45,6 +46,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     ...(await Promise.all(episode.podcast.mediaAssets.map((a) => link(`${a.name} (${a.type})`, a.key)))),
   ].join("");
 
+  // Lien privé de dépôt : le monteur y dépose son montage (sans compte), le podcasteur est prévenu.
+  const depositLink = await createEditorLink(episodeId, parsed.data.email, parsed.data.notes);
+
   const html = `
     <h1>Nouvel épisode à monter : ${episode.podcast.title}</h1>
     <h2>${episode.title || "Sans titre"}</h2>
@@ -54,7 +58,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     <ul>${rushesList || "<li>Aucun</li>"}</ul>
     <h3>Génériques, logo et sons du podcast</h3>
     <ul>${library || "<li>Aucun</li>"}</ul>
-    <p>Les liens sont valables 7 jours. Merci de renvoyer l'épisode monté (vidéo ou audio) à ${episode.podcast.user.email}.</p>
+    <p>Les liens de téléchargement ci-dessus sont valables 7 jours.</p>
+    ${depositBlockHtml(depositLink.id)}
+    <p>Une question ? Réponds directement au podcasteur : ${episode.podcast.user.email}.</p>
     <p><em>Envoyé depuis naocast. par ${episode.podcast.user.email}.</em></p>
   `;
 
