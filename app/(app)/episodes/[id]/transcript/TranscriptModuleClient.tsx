@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EPISODE_UPDATED_EVENT } from "@/components/SidebarNav";
-import { useSimulatedProgress } from "@/lib/useSimulatedProgress";
 import { pollJobUntilDone } from "@/lib/pollJob";
 import { groupBySpeaker } from "@/lib/transcriptGrouping";
 
@@ -62,7 +61,9 @@ export function TranscriptModuleClient({
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const transcribeProgress = useSimulatedProgress(generating);
+  // Avancement réel du job (worker) ; ne recule jamais pendant une génération.
+  const [transcribeProgress, setTranscribeProgress] = useState(0);
+  const [waitingWorker, setWaitingWorker] = useState(false);
   const router = useRouter();
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
@@ -169,6 +170,8 @@ export function TranscriptModuleClient({
   async function generateTranscript() {
     if (!rushId) return;
     setGenerating(true);
+    setTranscribeProgress(0);
+    setWaitingWorker(false);
     setError(null);
     try {
       const res = await fetch(`/api/episodes/${episodeId}/transcript`, {
@@ -181,7 +184,10 @@ export function TranscriptModuleClient({
       // fond, cf. app/api/episodes/[id]/transcript) : on attend la fin du job
       // puis on recharge l'épisode, il ne renvoie plus le transcript lui-même.
       const { jobId } = await res.json();
-      const job = await pollJobUntilDone(episodeId, jobId);
+      const job = await pollJobUntilDone(episodeId, jobId, 3000, (percent, status) => {
+        setWaitingWorker(status === "PENDING");
+        if (percent != null) setTranscribeProgress((p) => Math.max(p, percent));
+      });
       if (job.status === "FAILED") throw new Error(job.errorMessage || "Échec de la génération du transcript.");
       const episodeRes = await fetch(`/api/episodes/${episodeId}`);
       if (!episodeRes.ok) throw new Error("Échec du rechargement du transcript.");
@@ -328,7 +334,7 @@ export function TranscriptModuleClient({
                 disabled={!rushId || generating}
                 className="text-sm font-semibold rounded-[10px] bg-primary-button text-white px-4 py-2 disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {generating ? `Génération en cours... ${transcribeProgress}%` : "Générer le transcript"}
+                {generating ? (waitingWorker ? "En attente de démarrage..." : `Génération en cours... ${transcribeProgress}%`) : "Générer le transcript"}
               </button>
             </>
           )}
@@ -337,7 +343,6 @@ export function TranscriptModuleClient({
               <button type="button" onClick={() => setShowImport(true)} className={pillBtn}>
                 Importer un transcript
               </button>
-              <p className="text-xs text-mint-ink mt-1">Pour un montage fait en dehors de naocast.</p>
             </div>
           )}
         </div>
@@ -383,7 +388,7 @@ export function TranscriptModuleClient({
           <div className="flex items-center gap-2 flex-wrap">
             {rushes.length > 0 && (
               <button type="button" onClick={generateTranscript} disabled={generating} className={pillBtn}>
-                {generating ? `Régénération en cours... ${transcribeProgress}%` : "Régénérer le transcript"}
+                {generating ? (waitingWorker ? "En attente de démarrage..." : `Régénération en cours... ${transcribeProgress}%`) : "Régénérer le transcript"}
               </button>
             )}
             {!showImport && (

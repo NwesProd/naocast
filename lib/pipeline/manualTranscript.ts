@@ -14,7 +14,14 @@ import { FINAL_SOURCE_ID } from "@/lib/transcriptSource";
 // pyannote.ai (polling, jusqu'à plusieurs minutes sur un épisode long), bien
 // trop long pour une requête web sans provoquer de timeout côté proxy
 // (502 constaté en conditions réelles sur Railway).
-export async function runManualTranscribe(episodeId: string, rushId: string, expectedSpeakerCount: number | null): Promise<void> {
+// onProgress (0 à 1) : téléchargement 0-5 %, transcription 5-65 %, reconnaissance des locuteurs 65-97 %, puis enregistrement.
+export async function runManualTranscribe(
+  episodeId: string,
+  rushId: string,
+  expectedSpeakerCount: number | null,
+  onProgress?: (fraction: number) => void
+): Promise<void> {
+  onProgress?.(0.01);
   let sourceKey: string | null;
   if (rushId === FINAL_SOURCE_ID) {
     // Épisode final déposé : l'audio est plus léger à télécharger que la vidéo.
@@ -29,7 +36,9 @@ export async function runManualTranscribe(episodeId: string, rushId: string, exp
 
   const localPath = await getLocalWorkingPath(sourceKey, workDirFor(episodeId));
 
-  const segments = await transcribeAudio(localPath);
+  onProgress?.(0.05);
+  const segments = await transcribeAudio(localPath, (f) => onProgress?.(0.05 + 0.6 * f));
+  onProgress?.(0.65);
 
   // Reconnaissance des locuteurs : best-effort, son échec ne doit pas priver
   // l'utilisateur du transcript lui-même (cf. lib/pipeline/diarize.ts).
@@ -39,13 +48,14 @@ export async function runManualTranscribe(episodeId: string, rushId: string, exp
   }));
   const speakerLabels: string[] = [];
   try {
-    const diarization = await diarizeAudio(localPath, expectedSpeakerCount);
+    const diarization = await diarizeAudio(localPath, expectedSpeakerCount, (f) => onProgress?.(0.65 + 0.32 * f));
     withSpeakers = assignSpeakers(segments, diarization);
     speakerLabels.push(...new Set(diarization.map((d) => d.speaker)));
   } catch (err) {
     console.warn(`[transcript] reconnaissance des locuteurs indisponible pour l'épisode ${episodeId}:`, (err as Error).message);
   }
 
+  onProgress?.(0.98);
   await prisma.$transaction([
     prisma.transcriptSegment.deleteMany({ where: { episodeId } }),
     prisma.episodeSpeaker.deleteMany({ where: { episodeId } }),

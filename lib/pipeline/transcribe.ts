@@ -91,7 +91,8 @@ function groqClient(): OpenAI {
     : new OpenAI({ apiKey: process.env.GROQ_API_KEY, baseURL: "https://api.groq.com/openai/v1" });
 }
 
-export async function transcribeAudio(sourceFilePath: string): Promise<TranscriptSegmentResult[]> {
+// onProgress (0 à 1) : avancement de la transcription seule (extraction de l'audio, puis un cran par fenêtre transcrite).
+export async function transcribeAudio(sourceFilePath: string, onProgress?: (fraction: number) => void): Promise<TranscriptSegmentResult[]> {
   const keyName = PROVIDER === "openai" ? "OPENAI_API_KEY" : "GROQ_API_KEY";
   if (!process.env[keyName]) {
     throw new Error(`${keyName} manquant : configurez une clé API pour activer la transcription (voir .env).`);
@@ -102,6 +103,7 @@ export async function transcribeAudio(sourceFilePath: string): Promise<Transcrip
   try {
     const audioPath = path.join(workDir, "audio.mp3");
     await extractAudio(sourceFilePath, audioPath);
+    onProgress?.(0.1);
 
     const durationSec = await getDurationSec(audioPath);
     const results: TranscriptSegmentResult[] = [];
@@ -131,8 +133,15 @@ export async function transcribeAudio(sourceFilePath: string): Promise<Transcrip
     // d'attendre chaque fenêtre l'une après l'autre sur un épisode long (6
     // fenêtres de 10 min pour 1h, contre des dizaines/centaines d'appels
     // séquentiels avec l'ancien découpage systématique par silence).
+    let doneChunks = 0;
     const chunkResults = await Promise.all(
-      timeChunks.map((tc, i) => transcribeTimeChunk(client, tc.path, tc.offsetSec, workDir, `natural-${i}`))
+      timeChunks.map((tc, i) =>
+        transcribeTimeChunk(client, tc.path, tc.offsetSec, workDir, `natural-${i}`).then((r) => {
+          doneChunks++;
+          onProgress?.(0.1 + 0.9 * (doneChunks / timeChunks.length));
+          return r;
+        })
+      )
     ).catch((err) => {
       throw friendlyTranscriptionError(err);
     });

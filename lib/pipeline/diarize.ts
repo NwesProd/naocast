@@ -22,7 +22,7 @@ export interface DiarizationSegment {
   endMs: number;
 }
 
-export async function diarizeAudio(sourceFilePath: string, numSpeakers?: number | null): Promise<DiarizationSegment[]> {
+export async function diarizeAudio(sourceFilePath: string, numSpeakers?: number | null, onProgress?: (fraction: number) => void): Promise<DiarizationSegment[]> {
   const apiKey = process.env.PYANNOTEAI_API_KEY;
   if (!apiKey) {
     throw new Error(
@@ -80,7 +80,7 @@ export async function diarizeAudio(sourceFilePath: string, numSpeakers?: number 
     }
     const { jobId } = (await jobRes.json()) as { jobId: string };
 
-    const output = await pollJob(jobId, headers);
+    const output = await pollJob(jobId, headers, onProgress);
     const segments = (output?.diarization ?? []) as { speaker: string; start: number; end: number }[];
     return segments.map((s) => ({
       speaker: s.speaker,
@@ -94,9 +94,12 @@ export async function diarizeAudio(sourceFilePath: string, numSpeakers?: number 
 
 async function pollJob(
   jobId: string,
-  headers: Record<string, string>
+  headers: Record<string, string>,
+  onProgress?: (fraction: number) => void
 ): Promise<{ diarization?: unknown[] } | null> {
   for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
+    // pyannote ne donne pas d'avancement : on fait avancer la barre au fil de l'attente, en ralentissant (jamais à 100 %).
+    onProgress?.(1 - Math.exp(-i / 20));
     const res = await fetch(`${API_BASE}/jobs/${jobId}`, { headers });
     const data = (await res.json()) as { status: string; output?: { diarization?: unknown[] } };
     if (data.status === "succeeded") return data.output ?? null;

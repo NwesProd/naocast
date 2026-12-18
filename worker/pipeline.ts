@@ -37,7 +37,7 @@ export async function runJob(job: ProcessingJob): Promise<void> {
     case "MANUAL_TRANSCRIBE": {
       const episode = await prisma.episode.findUniqueOrThrow({ where: { id: episodeId } });
       if (!episode.transcriptRushId) throw new Error("Aucune source choisie pour la transcription.");
-      await runManualTranscribe(episodeId, episode.transcriptRushId, episode.expectedSpeakerCount);
+      await runManualTranscribe(episodeId, episode.transcriptRushId, episode.expectedSpeakerCount, makeProgressReporter(job.id));
       break;
     }
     case "IMPORT_AUDIO": {
