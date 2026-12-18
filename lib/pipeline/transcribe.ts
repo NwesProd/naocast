@@ -69,15 +69,32 @@ const SILENCE_NOISE_DB = -35;
 // sur un rush de 29s), avec de la marge.
 const TRUNCATION_GAP_THRESHOLD_SEC = 10;
 
+// Limite horaire de Groq atteinte (429) : message lisible par l'utilisateur plutôt que l'erreur brute du fournisseur
+// (qui cite l'identifiant d'organisation et un lien de facturation).
+function friendlyTranscriptionError(err: unknown): Error {
+  const e = err as { status?: number; message?: string };
+  if (e?.status === 429) {
+    const wait = e.message?.match(/try again in ([0-9hms.]+)/i)?.[1];
+    return new Error(`La transcription a atteint sa limite horaire du moment. Réessaie${wait ? ` dans ${wait.replace("m", " min ").replace(/s$/, " s").replace(/0 s$/, "").trim()}` : " dans quelques minutes"}.`);
+  }
+  return err instanceof Error ? err : new Error(String(err));
+}
+
+// Fournisseur de transcription : Groq par défaut (Whisper large-v3-turbo, le moins cher). TRANSCRIBE_PROVIDER=openai bascule
+// sur Whisper d'OpenAI (clé OPENAI_API_KEY, modèle whisper-1) quand Groq est saturé ou au quota. Même API, mêmes horodatages.
+const PROVIDER = process.env.TRANSCRIBE_PROVIDER === "openai" ? "openai" : "groq";
+const MODEL = process.env.TRANSCRIBE_MODEL || (PROVIDER === "openai" ? "whisper-1" : "whisper-large-v3-turbo");
+
 function groqClient(): OpenAI {
-  return new OpenAI({ apiKey: process.env.GROQ_API_KEY, baseURL: "https://api.groq.com/openai/v1" });
+  return PROVIDER === "openai"
+    ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+    : new OpenAI({ apiKey: process.env.GROQ_API_KEY, baseURL: "https://api.groq.com/openai/v1" });
 }
 
 export async function transcribeAudio(sourceFilePath: string): Promise<TranscriptSegmentResult[]> {
-  if (!process.env.GROQ_API_KEY) {
-    throw new Error(
-      "GROQ_API_KEY manquant : configurez une clé API pour activer la transcription (voir .env)."
-    );
+  const keyName = PROVIDER === "openai" ? "OPENAI_API_KEY" : "GROQ_API_KEY";
+  if (!process.env[keyName]) {
+    throw new Error(`${keyName} manquant : configurez une clé API pour activer la transcription (voir .env).`);
   }
   const client = groqClient();
   const workDir = await mkdtemp(path.join(tmpdir(), "podtool-transcribe-"));
@@ -116,7 +133,9 @@ export async function transcribeAudio(sourceFilePath: string): Promise<Transcrip
     // séquentiels avec l'ancien découpage systématique par silence).
     const chunkResults = await Promise.all(
       timeChunks.map((tc, i) => transcribeTimeChunk(client, tc.path, tc.offsetSec, workDir, `natural-${i}`))
-    );
+    ).catch((err) => {
+      throw friendlyTranscriptionError(err);
+    });
     for (const segs of chunkResults) results.push(...segs);
 
     return results;
@@ -220,7 +239,7 @@ async function transcribeChunk(
 ): Promise<TranscriptSegmentResult[]> {
   const res = await client.audio.transcriptions.create({
     file: createReadStream(chunkPath),
-    model: "whisper-large-v3-turbo",
+    model: MODEL,
     response_format: "verbose_json",
     timestamp_granularities: ["word", "segment"],
   });
