@@ -10,7 +10,7 @@ const { auth } = NextAuth(authConfig);
 // Ça évite aussi la limite de taille de requête que Next.js applique aux
 // requêtes passant par le middleware (bloquait les uploads > 10 Mo, cf.
 // générique/pochette du podcast ou rushs vidéo).
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/reset-password", "/magic-login", "/unsubscribe"];
+const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/reset-password", "/magic-login", "/unsubscribe", "/diagnostic"];
 
 // Le back office (/admin) peut être affiché dans un cadre (iframe) du back
 // office nwes (app.nwes.fr) : sa CSP n'autorise que les sites de cette liste

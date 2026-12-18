@@ -64,6 +64,7 @@ const GROUPS: { label: string; items: { href: string; label: string; icon: keyof
       { href: "/admin", label: "Dashboard", icon: "dashboard" },
       { href: "/admin/users", label: "Utilisateurs", icon: "users" },
       { href: "/admin/support", label: "Support", icon: "support" },
+      { href: "/admin/diagnostics", label: "Diagnostics", icon: "support" },
     ],
   },
   {

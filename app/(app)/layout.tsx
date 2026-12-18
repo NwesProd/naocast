@@ -1,5 +1,7 @@
 import { activePodcastWhere } from "@/lib/podcastScope";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { TRIAL_DAYS } from "@/lib/offers";
 import { headers } from "next/headers";
 import { auth, signOut } from "@/auth";
 import { prisma } from "@/lib/db";
@@ -21,24 +23,41 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = session?.user
     ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { plan: true, extraModules: true, paymentPending: true } })
     : null;
-  // Compte neuf dont la carte n'est pas encore enregistrée : naocast reste fermé, seule la page Abonnement s'affiche.
+  // Compte sans essai démarré (créé depuis le diagnostic, ou inscription dont la carte n'est pas enregistrée) : seuls
+  // « Mon podcast », « Mon diagnostic » et l'abonnement s'ouvrent, tout le reste est verrouillé avec un encart pour démarrer l'essai.
   if (user?.paymentPending) {
     const pathname = (await headers()).get("x-pathname") ?? "";
-    if (pathname && !pathname.startsWith("/billing")) redirect("/billing");
+    const allowed = ["/billing", "/podcast/dashboard", "/podcast/diagnostic"];
+    if (pathname && !allowed.some((p) => pathname === p || pathname.startsWith(`${p}/`))) redirect("/podcast/dashboard");
     return (
       <div className="min-h-screen bg-background">
-        <header className="mx-auto flex max-w-4xl items-center justify-between px-6 py-5">
+        <header className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-6 py-5">
           <span className="font-display text-2xl font-bold text-ink">naocast.</span>
-          <form
-            action={async () => {
-              "use server";
-              await signOut({ redirect: false });
-              redirect("/login");
-            }}
-          >
-            <button className="text-sm font-semibold text-text-muted hover:text-ink">Déconnexion</button>
-          </form>
+          <nav className="flex items-center gap-5 text-sm font-semibold text-ink">
+            <Link href="/podcast/dashboard" className="hover:underline">Mon podcast</Link>
+            <Link href="/podcast/diagnostic" className="hover:underline">Mon diagnostic</Link>
+            <form
+              action={async () => {
+                "use server";
+                await signOut({ redirect: false });
+                redirect("/login");
+              }}
+            >
+              <button className="text-text-muted hover:text-ink">Déconnexion</button>
+            </form>
+          </nav>
         </header>
+        <div className="mx-auto w-full max-w-4xl px-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] bg-butter p-5 text-butter-ink">
+            <div>
+              <p className="font-display text-xl font-bold">Ton compte est gratuit</p>
+              <p className="text-sm">Les modules de naocast sont verrouillés tant que ton essai n&apos;a pas démarré.</p>
+            </div>
+            <Link href="/billing" className="rounded-[10px] bg-primary-button px-[22px] py-3 text-[19px] font-bold text-white transition hover:brightness-110">
+              Démarrer mon essai de {TRIAL_DAYS} jours
+            </Link>
+          </div>
+        </div>
         <div className="mx-auto w-full max-w-4xl">{children}</div>
       </div>
     );

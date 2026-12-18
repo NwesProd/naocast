@@ -10,6 +10,7 @@ import type { Plan } from "@/app/generated/prisma/client";
 
 const LINKS = [
   { href: "/podcast/dashboard", label: "Mon podcast" },
+  { href: "/podcast/diagnostic", label: "Mon diagnostic" },
   { href: "/dashboard", label: "Épisodes" },
 ];
 

@@ -39,6 +39,9 @@ model User {
   podcasts    Podcast[]
   // Podcast affiché dans naocast (sélecteur en haut de la barre latérale) ; sans valeur valide, le premier créé.
   activePodcastId String?
+  // Prénom (repris du diagnostic quand le compte est créé depuis le lead magnet).
+  firstName String?
+  diagnosticSubmissions DiagnosticSubmission[]
   resetTokens PasswordResetToken[]
 
   // Abonnement (cf. lib/plan.ts pour les quotas/modules associés à chaque
@@ -953,4 +956,39 @@ model ReviewComment {
   createdAt  DateTime       @default(now())
 
   @@index([deliveryId, atMs])
+}
+
+// Contact marketing (lead magnet) : un visiteur qui a donné son prénom et son mail pour faire un diagnostic public.
+model Lead {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  firstName String
+  source    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  submissions DiagnosticSubmission[]
+}
+
+// Une passe de diagnostic (page publique ou app). `token` est un secret renvoyé au navigateur : il sert à mettre à jour
+// la même soumission (start puis result) et à la rattacher au compte créé ensuite.
+model DiagnosticSubmission {
+  id                String   @id @default(cuid())
+  token             String   @unique
+  kind              String
+  leadId            String?
+  lead              Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  userId            String?
+  user              User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  step              String
+  niveau            Int?
+  moyenne           Float?
+  etapesAProgresser Int?
+  data              Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([kind, createdAt])
+  @@index([userId])
+  @@index([leadId])
 }

@@ -105,6 +105,35 @@ export default async function PodcastDashboardPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
+  // Compte sans essai démarré : « Mon podcast » est un aperçu (modules verrouillés), sans podcast à configurer.
+  const account = await prisma.user.findUniqueOrThrow({ where: { id: session.user.id }, select: { email: true, firstName: true, paymentPending: true } });
+  if (account.paymentPending) {
+    const lastDiag = await prisma.diagnosticSubmission.findFirst({ where: { userId: session.user.id, step: "result" }, orderBy: { createdAt: "desc" }, select: { niveau: true } });
+    const nameGuess = account.email.split("@")[0].split(/[._-]/)[0];
+    return (
+      <main className="w-full space-y-5 p-8">
+        <h1 className="text-2xl font-bold">Salut {account.firstName || nameGuess.charAt(0).toUpperCase() + nameGuess.slice(1)} 👋</h1>
+        <section className="rounded-[20px] bg-mint p-6 text-mint-ink">
+          <p className="font-display text-xl font-bold">{lastDiag ? `Ton workflow est au niveau ${lastDiag.niveau ?? "?"}` : "Fais le diagnostic de ton workflow"}</p>
+          <p className="mt-1 text-sm text-mint-muted">
+            {lastDiag ? "Retrouve ton résultat, les étapes où progresser, et refais le diagnostic quand tu veux." : "Quelques questions pour savoir où tu en es et quelles étapes confier à Claude."}
+          </p>
+          <Link href="/podcast/diagnostic" className="mt-4 inline-block rounded-[10px] bg-primary-button px-[22px] py-3 text-[19px] font-bold text-white transition hover:brightness-110">
+            {lastDiag ? "Voir mon diagnostic" : "Faire mon diagnostic"}
+          </Link>
+        </section>
+        <section className="rounded-[20px] bg-peach p-6 text-peach-ink">
+          <p className="font-display text-xl font-bold">Ce qui t&apos;attend avec l&apos;essai gratuit</p>
+          <ul className="mt-2 grid gap-1 text-sm text-peach-muted sm:grid-cols-2">
+            {["Script", "Invités", "Tournage", "Montage", "Transcript", "Extraits", "Miniature", "Diffusion et hébergement audio", "Connecteur Claude"].map((m) => (
+              <li key={m}>🔒 {m}</li>
+            ))}
+          </ul>
+        </section>
+      </main>
+    );
+  }
+
   const podcast = await prisma.podcast.findFirst({ where: await activePodcastWhere(session.user.id) });
   if (!podcast) redirect("/podcast");
 
@@ -230,9 +259,10 @@ export default async function PodcastDashboardPage() {
   const nextEpisode = upcoming[0] ?? null;
 
   // Checklist de démarrage : chaque étape se coche toute seule d'après ce que l'utilisateur a déjà fait.
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: session.user.id }, select: { email: true } });
+  const user = account;
   const firstName = user.email.split("@")[0].split(/[._-]/)[0];
-  const greetingName = firstName.charAt(0).toUpperCase() + firstName.slice(1);
+  const greetingName = user.firstName || firstName.charAt(0).toUpperCase() + firstName.slice(1);
+  const diagnosticDone = (await prisma.diagnosticSubmission.count({ where: { userId: session.user.id, step: "result" } })) > 0;
   const usage = await getEpisodeUsage(session.user.id);
 
   // Épisode sur lequel pointent les boutons : le plus récent encore en cours, sinon le plus récent.
@@ -246,6 +276,13 @@ export default async function PodcastDashboardPage() {
   const episodeLink = (module: string) => (focusEpisode ? `/episodes/${focusEpisode.id}/${module}` : "/dashboard");
 
   const steps: ChecklistStep[] = [
+    {
+      key: "diagnostic",
+      title: "Fais le diagnostic de ton workflow",
+      description: "Quelques questions pour savoir où tu en es en post-prod et quelles étapes confier à Claude.",
+      done: diagnosticDone,
+      cta: { label: "Faire le diagnostic", href: "/podcast/diagnostic" },
+    },
     {
       key: "customize",
       title: "Personnalise ton podcast",

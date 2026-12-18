@@ -31,7 +31,10 @@ function SignupForm() {
   const params = useSearchParams();
   const [offer, setOffer] = useState<OfferKey>(params.get("plan") === "infinity" ? "infinity" : "basic");
   const [billing, setBilling] = useState<Billing>(params.get("billing") === "year" ? "year" : "month");
-  const [email, setEmail] = useState("");
+  // Arrivée depuis le diagnostic public : compte gratuit sans essai, rattachement du résultat (claim) et e-mail prérempli.
+  const fromDiagnostic = params.get("from") === "diagnostic";
+  const claim = params.get("claim");
+  const [email, setEmail] = useState(params.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [profileType, setProfileType] = useState<(typeof PROFILE_TYPES)[number]["value"]>("PODCASTEUR");
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +48,7 @@ function SignupForm() {
     const res = await fetch("/api/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, profileType }),
+      body: JSON.stringify({ email, password, profileType, ...(claim ? { claim } : {}) }),
     });
 
     if (!res.ok) {
@@ -56,6 +59,13 @@ function SignupForm() {
     }
 
     await signIn("credentials", { email, password, redirect: false });
+
+    // Compte du lead magnet : pas d'essai ni de carte à ce stade, on ouvre directement « Mon diagnostic ».
+    if (fromDiagnostic) {
+      router.push("/podcast/diagnostic");
+      router.refresh();
+      return;
+    }
 
     // Le compte est créé : on enchaîne sur le paiement du forfait choisi (carte demandée dès maintenant,
     // débitée seulement après l'essai de 7 jours).
@@ -81,7 +91,13 @@ function SignupForm() {
         <h1 className="text-2xl font-bold">naocast.</h1>
         {error && <p className="text-sm text-[#8A2E1F]">{error}</p>}
 
-        <div>
+        {fromDiagnostic && (
+          <p className="rounded-xl bg-mint p-4 text-sm text-mint-ink">
+            Crée ton compte gratuit pour retrouver ton diagnostic. Tu pourras démarrer ton essai de {TRIAL_DAYS} jours quand tu voudras.
+          </p>
+        )}
+
+        <div className={fromDiagnostic ? "hidden" : ""}>
           <p className="mb-2 text-sm font-medium text-ink">Ton forfait</p>
           <div className="mb-3 inline-flex rounded-pill border border-border p-1 text-sm font-semibold">
             {(["month", "year"] as const).map((b) => (
@@ -154,7 +170,7 @@ function SignupForm() {
           className={inputClass}
         />
         <Button type="submit" disabled={loading} className="w-full">
-          {loading ? "Création..." : `Essayer ${TRIAL_DAYS} jours gratuitement`}
+          {loading ? "Création..." : fromDiagnostic ? "Créer mon compte gratuit" : `Essayer ${TRIAL_DAYS} jours gratuitement`}
         </Button>
         <p className="text-sm text-text-muted">
           Déjà un compte ? <Link href="/login" className="underline text-primary-button">Connexion</Link>

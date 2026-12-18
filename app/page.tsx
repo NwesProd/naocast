@@ -49,6 +49,7 @@ export default async function Home() {
         <p className="mx-auto mt-5 max-w-3xl text-balance text-lg">Branche Claude et fais grandir ton média avec un assistant qui connaît tout par cœur.</p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
           <Link href="/signup?plan=basic" className={cta}>Essayer {TRIAL_DAYS} jours gratuitement</Link>
+          <Link href="/diagnostic" className="rounded-[10px] border border-border px-[22px] py-3 text-[19px] font-bold text-ink transition hover:bg-peach">Faire le diagnostic de mon workflow</Link>
           <a href="#tarifs" className="text-sm font-semibold text-ink underline">Voir les tarifs</a>
         </div>
 
