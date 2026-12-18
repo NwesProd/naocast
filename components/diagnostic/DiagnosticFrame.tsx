@@ -11,7 +11,23 @@ export interface DiagnosticUser {
 // Affiche le diagnostic dans une iframe isolée (sandbox sans allow-same-origin : pas de cookies, pas de session) et fait
 // le pont avec naocast par postMessage : le document demande, cette page appelle l'API. Seuls les messages venant de CETTE
 // iframe (même fenêtre, origine opaque « null ») sont traités.
-export function DiagnosticFrame({ context, user, signupUrl }: { context: "public" | "app"; user: DiagnosticUser | null; signupUrl: string | null }) {
+export interface DiagnosticRestore {
+  // État du diagnostic à rouvrir (page des résultats) et données enregistrées correspondantes.
+  state: { fn: string; em: string; i: number; ans: Record<string, string>; view: "res" };
+  data: unknown;
+}
+
+export function DiagnosticFrame({
+  context,
+  user,
+  signupUrl,
+  restore = null,
+}: {
+  context: "public" | "app";
+  user: DiagnosticUser | null;
+  signupUrl: string | null;
+  restore?: DiagnosticRestore | null;
+}) {
   const router = useRouter();
   const frameRef = useRef<HTMLIFrameElement>(null);
   // Origine de la page (inconnue côté serveur) : l'iframe ne se charge qu'une fois montée.
@@ -34,7 +50,7 @@ export function DiagnosticFrame({ context, user, signupUrl }: { context: "public
       }
       if (typeof m.id !== "string") return;
       if (m.type === "init") {
-        reply(m.id, { result: { context, user, signupUrl } });
+        reply(m.id, { result: { context, user, signupUrl, restore: restore?.state ?? null, lastData: restore?.data ?? null } });
         return;
       }
       if (m.type === "submit") {
@@ -57,7 +73,7 @@ export function DiagnosticFrame({ context, user, signupUrl }: { context: "public
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [context, user, signupUrl, router]);
+  }, [context, user, signupUrl, restore, router]);
 
   if (!src) return <div style={{ height }} />;
   return (

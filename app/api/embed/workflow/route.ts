@@ -10,7 +10,9 @@ const FILE = path.join(process.cwd(), "public", "diagnostics", "workflow-post-pr
 const BRIDGE = (host: string) => `<script>
 (function(){
 var HOST=${JSON.stringify(host)};
-var pending={},n=0,info=null,chain=Promise.resolve(),token=null,email='';
+var pending={},n=0,info=null,initP=null,chain=Promise.resolve(),token=null,email='',lastSig=null;
+function sig(d){try{var r=d.reponses||{};return JSON.stringify([d.niveau,d.moyenne,d.etapes_a_progresser,Object.keys(r).sort().map(function(k){return k+':'+r[k].reponse})])}catch(e){return null}}
+function init(){return initP||(initP=call('init').then(function(i){info=i;if(i&&i.lastData)lastSig=sig(i.lastData);return i}))}
 function call(type,payload){return new Promise(function(res,rej){
   var id='r'+(++n)+'-'+Math.random().toString(36).slice(2);
   pending[id]={res:res,rej:rej};
@@ -27,12 +29,14 @@ var last=0;
 function sendHeight(){var h=Math.ceil(document.documentElement.getBoundingClientRect().height);if(h&&h!==last){last=h;parent.postMessage({naocast:1,type:'height',height:h},HOST)}}
 if(window.ResizeObserver)new ResizeObserver(sendHeight).observe(document.documentElement);
 addEventListener('load',sendHeight);
-window.claude={use:async function(name){
+window.claude={hot:{snapshot:function(){},ready:function(cb){init().then(function(i){if(i&&i.restore)cb(i.restore)}).catch(function(){})}},use:async function(name){
   if(name!=='naocast')return null;
-  info=info||await call('init');
+  await init();
   var api={context:info.context,user:info.user||null,
     submit:function(a){
       var run=function(){
+        // App : un résultat identique au dernier enregistré (réouverture du détail) n'est pas renvoyé.
+        if(info.context==='app'&&a.step==='result'){var sg=sig(a.data);if(sg&&sg===lastSig)return Promise.resolve({submissionId:null});lastSig=sg}
         var body={contact:a.contact,step:a.step,data:a.data};if(a.contact&&a.contact.email)email=a.contact.email;
         if(info.context==='public'&&token)body.submissionId=token;
         return call('submit',body).then(function(r){if(info.context==='public'&&r&&r.submissionId)token=r.submissionId;return {submissionId:r&&r.submissionId}});

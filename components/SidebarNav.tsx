@@ -10,7 +10,7 @@ import type { Plan } from "@/app/generated/prisma/client";
 
 const LINKS = [
   { href: "/podcast/dashboard", label: "Mon podcast" },
-  { href: "/podcast/diagnostic", label: "Mon diagnostic" },
+  { href: "/podcast/diagnostic", label: "Mon workflow" },
   { href: "/dashboard", label: "Épisodes" },
 ];
 
@@ -44,6 +44,23 @@ const STORAGE_KEY = "podko:selectedEpisodeId";
 // ne le met pas à jour puisque le composant ne démonte pas. Cet événement
 // lui dit explicitement de recharger l'épisode sélectionné.
 export const EPISODE_UPDATED_EVENT = "podko:episode-updated";
+
+// Médaille du niveau du workflow : bronze (N1), argent (N2), or (N3).
+const MEDALS: Record<number, { label: string; className: string }> = {
+  1: { label: "Bronze", className: "bg-[#B8743A] text-white" },
+  2: { label: "Argent", className: "bg-[#C9CED3] text-[#1F2A2E]" },
+  3: { label: "Or", className: "bg-[#F0B400] text-[#1F2A2E]" },
+};
+
+function LevelBadge({ level }: { level: number }) {
+  const m = MEDALS[level];
+  if (!m) return null;
+  return (
+    <span title={`Niveau ${level} : ${m.label}`} className={`rounded-pill px-2 py-0.5 text-[10px] font-bold leading-none ${m.className}`}>
+      N{level}
+    </span>
+  );
+}
 
 function LockIcon() {
   return (
@@ -215,7 +232,10 @@ export function SidebarNav({
   extraModules,
   usage,
   storage,
+  workflowLevel = null,
 }: {
+  // Niveau (1 à 3) du dernier diagnostic du workflow, affiché en médaille à côté de « Mon workflow ».
+  workflowLevel?: number | null;
   podcastHeader: PodcastHeader | null;
   // Podcasts du compte (sélecteur) : le podcast actif est celui dont le nom est affiché.
   podcasts: SwitcherPodcast[];
@@ -401,7 +421,14 @@ export function SidebarNav({
                 active ? "bg-primary-button text-white" : "text-peach-muted hover:text-peach-ink"
               }`}
             >
-              {link.label}
+              {link.href === "/podcast/diagnostic" && workflowLevel ? (
+                <span className="flex items-center justify-between gap-2">
+                  {link.label}
+                  <LevelBadge level={workflowLevel} />
+                </span>
+              ) : (
+                link.label
+              )}
             </Link>
           );
         })}

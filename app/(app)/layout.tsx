@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span className="font-display text-2xl font-bold text-ink">naocast.</span>
           <nav className="flex items-center gap-5 text-sm font-semibold text-ink">
             <Link href="/podcast/dashboard" className="hover:underline">Mon podcast</Link>
-            <Link href="/podcast/diagnostic" className="hover:underline">Mon diagnostic</Link>
+            <Link href="/podcast/diagnostic" className="hover:underline">Mon workflow</Link>
             <form
               action={async () => {
                 "use server";
@@ -66,6 +66,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? await prisma.checklistItem.findMany({ where: { podcastId: podcast.id }, orderBy: { createdAt: "asc" }, select: { id: true, text: true, done: true } })
     : null;
   const usage = session?.user ? await getEpisodeUsage(session.user.id) : null;
+  const lastDiagnostic = session?.user
+    ? await prisma.diagnosticSubmission.findFirst({ where: { userId: session.user.id, kind: "workflow-post-prod", step: "result", niveau: { not: null } }, orderBy: { createdAt: "desc" }, select: { niveau: true } })
+    : null;
   // Jauge de stockage : un rapport vieux de 5 minutes suffit à l'affichage (le blocage des envois, lui, relit de façon plus fraîche).
   const storageStatus = session?.user ? await getStorageStatus(session.user.id, 5 * 60 * 1000).catch(() => null) : null;
   // Tous les podcasts du compte pour le sélecteur (couverture signée), le podcast actif en premier repère.
@@ -87,6 +90,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           canCreatePodcast={PLAN_MULTI_PODCAST[user?.plan ?? "FREE"]}
           plan={user?.plan ?? "FREE"}
           extraModules={user?.extraModules ?? []}
+          workflowLevel={lastDiagnostic?.niveau ?? null}
           usage={usage ?? { plan: "FREE", planLabel: "naocast free", used: 0, limit: 1, periodLabel: "au total" }}
           storage={storageStatus ? { usedBytes: storageStatus.usedBytes, limitBytes: storageStatus.limitBytes } : null}
         />
