@@ -44,7 +44,10 @@ async function tick(): Promise<boolean> {
   let job: (typeof pendingJobs)[number] | null = null;
   for (const candidate of pendingJobs) {
     const blockingJob = await prisma.processingJob.findFirst({
-      where: { episodeId: candidate.episodeId, sequence: { lt: candidate.sequence }, status: { not: "DONE" } },
+      // Seuls les jobs en attente ou en cours précédents bloquent la file de l'épisode : un job échoué (ex. limite
+      // du fournisseur de transcription) ne doit pas empêcher de relancer, sinon la nouvelle demande resterait
+      // « en attente » pour toujours derrière lui.
+      where: { episodeId: candidate.episodeId, sequence: { lt: candidate.sequence }, status: { in: ["PENDING", "RUNNING"] } },
     });
     if (!blockingJob) {
       job = candidate;
@@ -113,8 +116,26 @@ async function dailyStatsTick(): Promise<void> {
   }
 }
 
+// Au démarrage, un job « en cours » est forcément orphelin (le worker précédent a été arrêté, ex. redéploiement,
+// pendant qu'il tournait) : sans ce nettoyage il resterait « en cours » pour toujours, l'utilisateur attendrait
+// indéfiniment et les jobs suivants de l'épisode seraient bloqués. On le marque échoué pour qu'il puisse relancer.
+async function failOrphanedJobs(): Promise<void> {
+  const orphans = await prisma.processingJob.findMany({ where: { status: "RUNNING" } });
+  for (const job of orphans) {
+    await prisma.processingJob.update({
+      where: { id: job.id },
+      data: { status: "FAILED", finishedAt: new Date(), errorMessage: "Le traitement a été interrompu par une mise à jour du serveur. Relance-le." },
+    });
+    if (job.type === "EXPORT_AUDIO") {
+      await prisma.episode.updateMany({ where: { id: job.episodeId, status: "PROCESSING" }, data: { status: "FAILED" } });
+    }
+    console.warn(`[worker] job orphelin ${job.type} (épisode ${job.episodeId}) marqué échoué après un redémarrage`);
+  }
+}
+
 async function loop() {
   console.log("[worker] démarré, en écoute des jobs...");
+  await withRetry(failOrphanedJobs).catch((err) => console.error("[worker] nettoyage des jobs orphelins impossible:", err));
   for (;;) {
     // Filet de sécurité : si tick() lève malgré les tentatives de withRetry
     // (ex. les 3 essais de la mise à jour "FAILED" échouent tous), le worker
