@@ -105,7 +105,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--orange);outline
 .lnk{display:inline-flex;align-items:center;text-decoration:none}
 .edit{margin-top:8px;min-height:44px;padding:0 4px;border:0;background:none;color:var(--orange);font-weight:700;text-decoration:underline;cursor:pointer;font-size:14px}
 .edit-box{margin-top:12px;padding:14px;border-radius:12px;background:#fff;border:1px solid var(--field)}
-.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}.acts .again{margin-top:0}.pdfb{background:var(--orange);color:#fff;border-color:var(--orange);font-size:19px}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}.acts .again{margin-top:0}.again.pdfb{background:var(--orange);color:#fff;border-color:var(--orange);font-size:19px}
 .again{margin-top:30px;min-height:48px;padding:0 26px;border-radius:10px;border:1px solid var(--field);background:none;color:var(--ink);font-weight:700;cursor:pointer}
 </style>
 <section id="res" aria-live="polite"></section>
@@ -193,7 +193,7 @@ h+=`<div class="rs${n?' up':''}" id="r-${s.id}"><div class="rtop"><span class="s
 ${n?`<div class="next"><b>Niveau ${l+1} · ${who[n.a]}</b>${n.txt}</div>`:'<div class="ok">Niveau 3 atteint sur cette étape.</div>'}
 ${st.editing===s.id?`<div class="edit-box"><p class="q" style="margin-top:0">Qui s'en occupe aujourd'hui ?</p><div class="opts">${OPT.map(o=>`<button class="opt" data-set="${s.id}:${o[0]}"><span class="sw ${o[0]}">${svg(o[0],18)}</span>${o[1]}</button>`).join('')}</div><button class="edit" data-cancel="1">Annuler</button></div>`:`<button class="edit" data-edit="${s.id}">Modifier ma réponse</button>`}</div>`});
 h=h.replace('<div class="tag">',`<div class="key" style="margin-top:22px">${$('key').innerHTML}</div><div class="tag">`);
-const su=nc&&nc.context==='public'&&/^https?:\/\//.test(nc.signupUrl||'')?`<a class="again pdfb lnk" target="_blank" rel="noopener" href="${esc(nc.signupUrl)}">Créer mon compte naocast.</a>`:'';
+const su=nc&&nc.context==='public'&&/^https?:\/\//.test(nc.signupUrl||'')?`<a class="again pdfb lnk" target="_blank" rel="noopener" href="${esc(nc.signupUrl)}">Enregistrer mon diagnostic</a>`:'';
 h+=`<div class="acts">${su}<button class="again" id="again">Refaire le diagnostic</button></div>`;
 $('res').innerHTML=h;
 if(!quiet)send('result',{niveau:g,moyenne:Math.round(avg*100)/100,etapes_a_progresser:up,reponses:Object.fromEntries(q.map((s,i)=>[s.id,{etape:s.t,reponse:LOW[st.ans[s.id]||'N'],niveau:ls[i]}]))});
