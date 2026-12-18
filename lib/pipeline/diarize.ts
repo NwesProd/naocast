@@ -2,7 +2,7 @@ import { readFile, mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
 import path from "path";
 import { randomUUID } from "crypto";
-import { extractAudio } from "@/lib/pipeline/ffmpeg";
+import { extractSpeechAudio } from "@/lib/pipeline/ffmpeg";
 
 // Reconnaissance des locuteurs (qui parle quand), hébergé par pyannote.ai,
 // même logique que la transcription (cf. transcribe.ts) : aucun calcul local,
@@ -22,7 +22,13 @@ export interface DiarizationSegment {
   endMs: number;
 }
 
-export async function diarizeAudio(sourceFilePath: string, numSpeakers?: number | null, onProgress?: (fraction: number) => void): Promise<DiarizationSegment[]> {
+// speechAudioReady : le fichier est déjà l'audio parole extrait, inutile de le ré-extraire.
+export async function diarizeAudio(
+  sourceFilePath: string,
+  numSpeakers?: number | null,
+  onProgress?: (fraction: number) => void,
+  speechAudioReady = false
+): Promise<DiarizationSegment[]> {
   const apiKey = process.env.PYANNOTEAI_API_KEY;
   if (!apiKey) {
     throw new Error(
@@ -33,8 +39,11 @@ export async function diarizeAudio(sourceFilePath: string, numSpeakers?: number 
   const workDir = await mkdtemp(path.join(tmpdir(), "podtool-diarize-"));
 
   try {
-    const audioPath = path.join(workDir, "audio.mp3");
-    await extractAudio(sourceFilePath, audioPath);
+    let audioPath = sourceFilePath;
+    if (!speechAudioReady) {
+      audioPath = path.join(workDir, "audio.mp3");
+      await extractSpeechAudio(sourceFilePath, audioPath);
+    }
 
     const objectKey = `podtool-${randomUUID()}`;
     const inputRes = await fetch(`${API_BASE}/media/input`, {

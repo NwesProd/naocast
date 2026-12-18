@@ -3,7 +3,7 @@ import { createReadStream } from "fs";
 import { mkdtemp, readdir, rm } from "fs/promises";
 import { tmpdir } from "os";
 import path from "path";
-import { extractAudio, runFfmpeg, getDurationSec, detectSilences } from "@/lib/pipeline/ffmpeg";
+import { extractSpeechAudio, runFfmpeg, getDurationSec, detectSilences } from "@/lib/pipeline/ffmpeg";
 
 // Transcription (speech-to-text), sert à la fois à l'analyse du transfert
 // (thèmes/nombre d'épisodes) et à l'interface de sélection des passages à couper.
@@ -92,7 +92,12 @@ function groqClient(): OpenAI {
 }
 
 // onProgress (0 à 1) : avancement de la transcription seule (extraction de l'audio, puis un cran par fenêtre transcrite).
-export async function transcribeAudio(sourceFilePath: string, onProgress?: (fraction: number) => void): Promise<TranscriptSegmentResult[]> {
+// speechAudioReady : le fichier est déjà l'audio parole extrait (cf. extractSpeechAudio), inutile de le ré-extraire.
+export async function transcribeAudio(
+  sourceFilePath: string,
+  onProgress?: (fraction: number) => void,
+  speechAudioReady = false
+): Promise<TranscriptSegmentResult[]> {
   const keyName = PROVIDER === "openai" ? "OPENAI_API_KEY" : "GROQ_API_KEY";
   if (!process.env[keyName]) {
     throw new Error(`${keyName} manquant : configurez une clé API pour activer la transcription (voir .env).`);
@@ -101,8 +106,11 @@ export async function transcribeAudio(sourceFilePath: string, onProgress?: (frac
   const workDir = await mkdtemp(path.join(tmpdir(), "podtool-transcribe-"));
 
   try {
-    const audioPath = path.join(workDir, "audio.mp3");
-    await extractAudio(sourceFilePath, audioPath);
+    let audioPath = sourceFilePath;
+    if (!speechAudioReady) {
+      audioPath = path.join(workDir, "audio.mp3");
+      await extractSpeechAudio(sourceFilePath, audioPath);
+    }
     onProgress?.(0.1);
 
     const durationSec = await getDurationSec(audioPath);

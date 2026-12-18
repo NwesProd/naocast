@@ -189,6 +189,12 @@ export async function detectSilences(
 }
 
 
+// Audio allégé pour la parole (mono 16 kHz, 64 kb/s) : c'est la résolution interne de Whisper et de pyannote, donc aucune perte
+// de précision, mais des fichiers ~4x plus légers que extractAudio (envois plus rapides vers les API, moins de morceaux à traiter).
+export async function extractSpeechAudio(inputPath: string, outputPath: string): Promise<void> {
+  await runFfmpeg(["-i", inputPath, "-vn", "-ac", "1", "-ar", "16000", "-acodec", "libmp3lame", "-b:a", "64k", outputPath]);
+}
+
 export async function extractAudio(
   inputPath: string,
   outputPath: string,
