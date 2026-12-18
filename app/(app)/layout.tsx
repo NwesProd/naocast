@@ -67,7 +67,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     : null;
   const usage = session?.user ? await getEpisodeUsage(session.user.id) : null;
   const lastDiagnostic = session?.user
-    ? await prisma.diagnosticSubmission.findFirst({ where: { userId: session.user.id, kind: "workflow-post-prod", step: "result", niveau: { not: null } }, orderBy: { createdAt: "desc" }, select: { niveau: true } })
+    ? await prisma.diagnosticSubmission.findFirst({ where: { userId: session.user.id, kind: "workflow-post-prod", step: "result", niveau: { not: null } }, orderBy: { createdAt: "desc" }, select: { niveau: true, etapesAProgresser: true } })
     : null;
   // Jauge de stockage : un rapport vieux de 5 minutes suffit à l'affichage (le blocage des envois, lui, relit de façon plus fraîche).
   const storageStatus = session?.user ? await getStorageStatus(session.user.id, 5 * 60 * 1000).catch(() => null) : null;
@@ -91,6 +91,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           plan={user?.plan ?? "FREE"}
           extraModules={user?.extraModules ?? []}
           workflowLevel={lastDiagnostic?.niveau ?? null}
+          workflowMaxed={lastDiagnostic?.niveau === 3 && lastDiagnostic.etapesAProgresser === 0}
           usage={usage ?? { plan: "FREE", planLabel: "naocast free", used: 0, limit: 1, periodLabel: "au total" }}
           storage={storageStatus ? { usedBytes: storageStatus.usedBytes, limitBytes: storageStatus.limitBytes } : null}
         />

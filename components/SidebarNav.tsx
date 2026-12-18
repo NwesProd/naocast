@@ -52,11 +52,12 @@ const MEDALS: Record<number, { label: string; className: string }> = {
   3: { label: "Or", className: "bg-[#F0B400] text-[#1F2A2E]" },
 };
 
-function LevelBadge({ level }: { level: number }) {
+// maxed : toutes les étapes du workflow sont au niveau 3 (aucune étape à progresser) : liseret doré qui brille doucement.
+function LevelBadge({ level, maxed = false }: { level: number; maxed?: boolean }) {
   const m = MEDALS[level];
   if (!m) return null;
   return (
-    <span title={`Niveau ${level} : ${m.label}`} className={`rounded-pill px-2 py-0.5 text-[10px] font-bold leading-none ${m.className}`}>
+    <span title={`Niveau ${level} : ${m.label}`} className={`rounded-pill px-2 py-0.5 text-[10px] font-bold leading-none ${m.className} ${maxed && level === 3 ? "badge-gold-glow" : ""}`}>
       N{level}
     </span>
   );
@@ -233,9 +234,11 @@ export function SidebarNav({
   usage,
   storage,
   workflowLevel = null,
+  workflowMaxed = false,
 }: {
   // Niveau (1 à 3) du dernier diagnostic du workflow, affiché en médaille à côté de « Mon workflow ».
   workflowLevel?: number | null;
+  workflowMaxed?: boolean;
   podcastHeader: PodcastHeader | null;
   // Podcasts du compte (sélecteur) : le podcast actif est celui dont le nom est affiché.
   podcasts: SwitcherPodcast[];
@@ -424,7 +427,7 @@ export function SidebarNav({
               {link.href === "/podcast/diagnostic" && workflowLevel ? (
                 <span className="flex items-center justify-between gap-2">
                   {link.label}
-                  <LevelBadge level={workflowLevel} />
+                  <LevelBadge level={workflowLevel} maxed={workflowMaxed} />
                 </span>
               ) : (
                 link.label
