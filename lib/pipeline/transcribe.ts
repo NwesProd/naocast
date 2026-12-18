@@ -120,20 +120,34 @@ export async function transcribeAudio(
     if (durationSec <= CHUNK_DURATION_SEC) {
       timeChunks.push({ path: audioPath, offsetSec: 0 });
     } else {
+      // Points de coupe au milieu du silence le plus proche de chaque multiple de ~10 min (à ±40 s) : une coupe en plein
+      // mot fait perdre ou tronquer les mots à la frontière (constaté : bouts de phrase absents du transcript). Repli sur
+      // la coupe exacte s'il n'y a aucun silence net à proximité. Les décalages d'horodatage viennent des points de coupe
+      // réellement utilisés (et non de i * 600 s), pour que les mots restent calés sur l'audio.
+      const silences = await detectSilences(audioPath, 400, SILENCE_NOISE_DB);
+      const cuts: number[] = [];
+      for (let t = CHUNK_DURATION_SEC; t < durationSec - 30; t += CHUNK_DURATION_SEC) {
+        const near = silences
+          .map((sl) => (sl.startSec + sl.endSec) / 2)
+          .filter((m) => Math.abs(m - t) <= 40 && m > (cuts[cuts.length - 1] ?? 0) + 60)
+          .sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+        cuts.push(near ?? t);
+      }
       const chunkPattern = path.join(workDir, "chunk-%03d.mp3");
       await runFfmpeg([
         "-i",
         audioPath,
         "-f",
         "segment",
-        "-segment_time",
-        String(CHUNK_DURATION_SEC),
+        "-segment_times",
+        cuts.map((c) => c.toFixed(3)).join(","),
         "-c",
         "copy",
         chunkPattern,
       ]);
       const files = (await readdir(workDir)).filter((f) => f.startsWith("chunk-")).sort();
-      timeChunks.push(...files.map((f, i) => ({ path: path.join(workDir, f), offsetSec: i * CHUNK_DURATION_SEC })));
+      const starts = [0, ...cuts];
+      timeChunks.push(...files.map((f, i) => ({ path: path.join(workDir, f), offsetSec: starts[i] ?? i * CHUNK_DURATION_SEC })));
     }
 
     // Un appel direct par fenêtre, en parallèle (fenêtres indépendantes) :
