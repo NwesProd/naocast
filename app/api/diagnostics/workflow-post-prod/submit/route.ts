@@ -51,7 +51,7 @@ export async function POST(req: Request) {
   }
 
   // Public.
-  if (rateLimited(`diag:${clientIp(req)}`, 30, 10 * 60_000)) return NextResponse.json({ error: "Trop de requêtes, réessaie dans quelques minutes." }, { status: 429 });
+  if (rateLimited(`diag:${clientIp(req)}`, 120, 10 * 60_000)) return NextResponse.json({ error: "Trop de requêtes, réessaie dans quelques minutes." }, { status: 429 });
   const email = (contact?.email ?? "").toLowerCase();
   const prenom = contact?.prenom ?? "";
   if (!prenom || !z.string().email().safeParse(email).success) return NextResponse.json({ error: "Prénom ou e-mail invalide." }, { status: 400 });

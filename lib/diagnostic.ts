@@ -17,6 +17,16 @@ export function resultFields(data: unknown): { niveau: number | null; moyenne: n
   return { niveau: int(d.niveau, 1, 3), moyenne, etapesAProgresser: int(d.etapes_a_progresser, 0, 50) };
 }
 
+// Libellé d'avancement pour le back office et l'export : où la personne s'est arrêtée avant d'afficher son résultat.
+export function progressLabel(step: string, data: unknown): string {
+  if (step === "result") return "résultat";
+  const p = (data as { progression?: { repondu?: unknown; total?: unknown; arret?: unknown } } | null)?.progression;
+  if (!p || typeof p.repondu !== "number" || typeof p.total !== "number") return "démarré";
+  if (p.repondu >= p.total) return `${p.total} sur ${p.total}, résultat non ouvert`;
+  const arret = typeof p.arret === "string" && p.arret ? `, arrêt à : ${p.arret.slice(0, 80)}` : "";
+  return `${p.repondu} sur ${p.total}${arret}`;
+}
+
 // Rattache une soumission publique au compte qui vient d'être créé (jeton reçu dans l'URL d'inscription).
 export async function claimSubmission(token: string, userId: string): Promise<void> {
   const sub = await prisma.diagnosticSubmission.findUnique({ where: { token }, include: { lead: true } });

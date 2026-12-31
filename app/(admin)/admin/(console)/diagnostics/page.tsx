@@ -1,5 +1,6 @@
 import { requireAdminPage } from "@/lib/admin";
 import { prisma } from "@/lib/db";
+import { progressLabel } from "@/lib/diagnostic";
 import { Pill, formatDateTime } from "../ui";
 
 // Soumissions du diagnostic « workflow post-prod » : public (lead magnet) ou depuis l'app, la plus récente d'abord.
@@ -57,7 +58,7 @@ export default async function AdminDiagnosticsPage() {
                     <td>{s.etapesAProgresser ?? "-"}</td>
                     <td>
                       <details>
-                        <summary>{s.step === "result" ? "résultat" : "démarré"}</summary>
+                        <summary>{progressLabel(s.step, s.data)}</summary>
                         <pre style={{ maxWidth: 520, overflow: "auto", fontSize: 12, whiteSpace: "pre-wrap" }}>{JSON.stringify(s.data, null, 2)}</pre>
                       </details>
                     </td>

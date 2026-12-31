@@ -167,13 +167,13 @@ $('steps').addEventListener('click',e=>{
 const b=e.target.closest('button');if(!b)return;
 if(b.id==='see'){show('res');scrollTo($('res'));return}
 if(b.dataset.chg!==undefined){const k=+b.dataset.chg;delete st.ans[S[k].id];st.i=k;drawFlow();save();scrollTo($('s-'+S[k].id));return}
-if(b.dataset.a){const s=S[st.i];st.ans[s.id]=b.dataset.a;st.i++;advance();drawFlow();save();const nx=S[st.i];scrollTo(nx?($('s-'+nx.id)||$('steps').lastElementChild):$('see'))}
+if(b.dataset.a){const s=S[st.i];st.ans[s.id]=b.dataset.a;st.i++;advance();drawFlow();save();sendProgress();const nx=S[st.i];scrollTo(nx?($('s-'+nx.id)||$('steps').lastElementChild):$('see'))}
 });
 $('f').addEventListener('submit',e=>{
 e.preventDefault();const fn=$('fn').value.trim(),em=$('em').value.trim();let ok=true;
 $('e1').textContent=fn?'':'Écris ton prénom.';if(!fn)ok=false;
 const mv=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em);$('e2').textContent=em?(mv?'':'Ce mail ne semble pas valide.'):'Écris ton mail.';if(!mv)ok=false;
-if(!ok)return;st.fn=fn;st.em=em;st.i=0;advance();show('flow');send('start',{});scrollTo($('flow'));
+if(!ok)return;st.fn=fn;st.em=em;st.i=0;advance();show('flow');sendProgress();scrollTo($('flow'));
 });
 ['fn','em'].forEach((id,n)=>$(id).addEventListener('input',()=>$(n?'e2':'e1').textContent=''));
 function drawRes(quiet){
@@ -206,6 +206,8 @@ if(b.dataset.cancel){const id=st.editing;st.editing=null;drawRes(true);scrollTo(
 if(b.dataset.set){const [id,a]=b.dataset.set.split(':');st.ans[id]=a;st.editing=null;drawRes();scrollTo($('r-'+id))}
 });
 let nc=null;
+// Avancement envoyé après chaque réponse (page publique seulement), pour voir où les gens s'arrêtent avant le résultat.
+function sendProgress(){if(nc&&nc.context!=='public')return;const q=S.filter(s=>!s.auto),next=q.find(s=>!st.ans[s.id]);send('start',{progression:{repondu:q.filter(s=>st.ans[s.id]).length,total:q.length,arret:next?next.t:null}})}
 const send=(step,data)=>{try{const r=nc&&nc.submit({contact:{prenom:st.fn,email:st.em},step,data});r&&r.catch&&r.catch(()=>{})}catch(e){}};
 window.claude?.use?.('naocast').then(x=>{if(!x)return;nc=x;const no=document.querySelector('.note');if(no&&x.user)no.hidden=true;
 if(x.user&&x.user.email&&st.view==='start'){st.fn=x.user.prenom||'';st.em=x.user.email;$('fn').value=st.fn;$('em').value=st.em;st.i=0;advance();show('flow')}

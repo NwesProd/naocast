@@ -1,5 +1,6 @@
 import { withAdmin } from "@/lib/adminApi";
 import { prisma } from "@/lib/db";
+import { progressLabel } from "@/lib/diagnostic";
 
 // Export CSV des soumissions du diagnostic (séparateur « ; » et BOM pour s'ouvrir correctement dans Excel).
 const cell = (v: unknown) => {
@@ -14,7 +15,7 @@ export const GET = withAdmin(async () => {
     orderBy: { createdAt: "desc" },
     include: { lead: { select: { firstName: true, email: true } }, user: { select: { email: true, firstName: true } } },
   });
-  const head = ["date", "prenom", "email", "origine", "etat", "niveau", "moyenne", "etapes_a_progresser", "detail_json"];
+  const head = ["date", "prenom", "email", "origine", "etat", "avancement", "niveau", "moyenne", "etapes_a_progresser", "detail_json"];
   const rows = subs.map((s) =>
     [
       s.createdAt.toISOString(),
@@ -22,6 +23,7 @@ export const GET = withAdmin(async () => {
       s.user?.email ?? s.lead?.email ?? "",
       s.userId ? "app" : "public",
       s.step,
+      progressLabel(s.step, s.data),
       s.niveau,
       s.moyenne,
       s.etapesAProgresser,
