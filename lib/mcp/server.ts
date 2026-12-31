@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { groupBySpeaker } from "@/lib/transcriptGrouping";
-import { episodeDisplayStatus, EPISODE_COUNTS_SELECT } from "@/lib/moduleProgress";
+import { episodeDisplayStatus, EPISODE_COUNTS_SELECT, isMontageDone, todayInParis } from "@/lib/moduleProgress";
 import { normalizeTags } from "@/lib/guestRelevance";
 import { deleteObject, getObjectBuffer, getSignedDownloadUrl, getSignedUploadUrl, listAllObjects, putObject, storageMode } from "@/lib/storage";
 import { randomUUID } from "crypto";
@@ -184,6 +184,38 @@ export function createNaocastMcpServer(user: McpUser): McpServer {
         data: { podcastId: podcast.id, ...(title ? { title } : {}), ...(season ? { season } : {}), ...(episodeNumber ? { episodeNumber } : {}), ...(date ? { releaseDate: date } : {}) },
       });
       return json({ id: episode.id, podcast: podcast.title, title: episode.title, season: episode.season, episodeNumber: episode.episodeNumber, releaseDate: releaseDate ?? null });
+    }
+  );
+
+  server.registerTool(
+    "mark_episodes_published",
+    {
+      title: "Marquer des épisodes comme publiés",
+      description:
+        "Pour l'historique : marque comme publiés des épisodes déjà sortis en dehors de naocast (montage fait ailleurs). Uniquement pour des épisodes dont la date de sortie est passée (ou aujourd'hui) et sans montage en cours. Ne publie rien sur les plateformes, ne touche pas au flux RSS et ne supprime aucun fichier. À n'utiliser qu'après confirmation de l'utilisateur.",
+      inputSchema: { episodeIds: z.array(z.string()).min(1).max(100).describe("Identifiants des épisodes (voir list_episodes)") },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    async ({ episodeIds }) => {
+      const today = todayInParis();
+      const results: { id: string; title: string | null; result: string }[] = [];
+      for (const id of [...new Set(episodeIds)]) {
+        const episode = await ownedEpisode(user.userId, id);
+        if (!episode) {
+          results.push({ id, title: null, result: "ignoré : épisode introuvable" });
+          continue;
+        }
+        const push = (result: string) => results.push({ id, title: episode.title, result });
+        if (isMontageDone(episode)) push(episode.releaseDate && episode.releaseDate.toISOString().slice(0, 10) <= today ? "déjà publié" : "montage déjà validé");
+        else if (!episode.releaseDate) push("ignoré : pas de date de sortie");
+        else if (episode.releaseDate.toISOString().slice(0, 10) > today) push("ignoré : date de sortie à venir");
+        else if (episode.status !== "DRAFT") push("ignoré : un montage est en cours dans naocast");
+        else {
+          await prisma.episode.update({ where: { id }, data: { montageValidatedExternally: true } });
+          push("marqué comme publié");
+        }
+      }
+      return json(results);
     }
   );
 
