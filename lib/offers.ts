@@ -29,8 +29,8 @@ export const LIVES_URL = "#";
 export const PRICES = {
   basicMonth: { amount: "19 €", suffix: "HT / mois" },
   basicYear: { amount: "190 €", suffix: "HT / an", hint: "soit environ 16 € HT par mois, 2 mois offerts" },
-  infinityMonth: { amount: "59 €", suffix: "HT / mois" },
-  infinityYear: { amount: "590 €", suffix: "HT / an", hint: "soit environ 49 € HT par mois, 2 mois offerts" },
+  infinityMonth: { amount: "89 €", suffix: "HT / mois" },
+  infinityYear: { amount: "890 €", suffix: "HT / an", hint: "soit environ 74 € HT par mois, 2 mois offerts" },
 };
 
 export type OfferKey = "basic" | "infinity";
